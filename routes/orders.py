@@ -121,6 +121,9 @@ def _delete_order_by_id(order_id):
 
     DataValidator.validate_integer(order_id, 'order_id', min_value=1)
 
+    if not Order.get_by_id(order_id):
+        return APIResponse.error("订单不存在", code=404, error_code="NOT_FOUND")
+
     result = Order.delete(order_id)
 
     logger.info("订单删除成功: ID=%s", order_id)

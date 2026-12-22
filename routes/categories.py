@@ -77,8 +77,11 @@ def create_category():
         if not parent_category:
             return APIResponse.error("父分类不存在", code=400)
     
-    # 创建分类
-    category = CategoryService.create_category(name=name, parent_id=parent_id)
+    # 创建分类（同级重名时返回 409，而非 500）
+    try:
+        category = CategoryService.create_category(name=name, parent_id=parent_id)
+    except ValueError as e:
+        return APIResponse.error(str(e), code=409, error_code="CONFLICT")
     
     logger.info("分类创建成功: ID=%s, 名称=%s", category['id'], category['name'])
     return APIResponse.created(

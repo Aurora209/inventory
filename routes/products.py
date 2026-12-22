@@ -1,6 +1,7 @@
 """产品相关路由。"""
 from flask import Blueprint, request
 import logging
+import sqlite3
 from models.product import Product
 from services.category_service import CategoryService
 from utils.database import get_db_connection, serialize_rows
@@ -185,14 +186,17 @@ def create_product_conversion(product_id):
     if error_response:
         return error_response
     ensure_product_unit_conversions_table()
-    with get_db_connection() as conn:
-        cursor = conn.execute(
-            '''INSERT INTO product_unit_conversions (product_id, from_unit, to_unit, conversion_rate, description)
-               VALUES (?, ?, ?, ?, ?)''',
-            (product_id, from_unit, to_unit, rate, data.get('description', ''))
-        )
-        conn.commit()
-        rows = conn.execute('SELECT * FROM product_unit_conversions WHERE id = ?', (cursor.lastrowid,)).fetchall()
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.execute(
+                '''INSERT INTO product_unit_conversions (product_id, from_unit, to_unit, conversion_rate, description)
+                   VALUES (?, ?, ?, ?, ?)''',
+                (product_id, from_unit, to_unit, rate, data.get('description', ''))
+            )
+            conn.commit()
+            rows = conn.execute('SELECT * FROM product_unit_conversions WHERE id = ?', (cursor.lastrowid,)).fetchall()
+    except sqlite3.IntegrityError:
+        return APIResponse.error("该单位转换规则已存在", code=409, error_code="CONFLICT")
     return APIResponse.created(data=serialize_rows(rows)[0], message="产品单位转换规则创建成功")
 
 @products_bp.route('/products/<int:product_id>/conversions/<int:rule_id>', methods=['PUT'])
