@@ -33,47 +33,19 @@ def get_orders():
     if status and status not in ['pending', 'completed', 'cancelled']:
         return APIResponse.error("订单状态无效")
     
-    # 获取订单数据
-    orders = Order.get_all(
+    # 获取订单数据（搜索/筛选/分页全部 SQL 下推，不再全量加载）
+    orders, total = Order.get_orders_page(
         order_type=order_type,
-        status=status
+        status=status,
+        search=search,
+        supplier=supplier_filter,
+        product=product_filter,
+        page=page,
+        per_page=per_page
     )
-    
-    if search:
-        orders = [
-            o for o in orders
-            if search in str(o.get('order_number', '')).lower()
-            or search in str(o.get('customer_supplier', '')).lower()
-            or any(
-                search in str(item.get('description', '')).lower()
-                or search in str(item.get('product_name', '')).lower()
-                or search in str(item.get('product_sku', '')).lower()
-                for item in o.get('items', [])
-            )
-        ]
-    
-    if supplier_filter:
-        orders = [o for o in orders if supplier_filter in str(o.get('customer_supplier', '')).lower()]
-    
-    if product_filter:
-        orders = [
-            o for o in orders
-            if any(
-                product_filter in str(item.get('description', '')).lower()
-                or product_filter in str(item.get('product_name', '')).lower()
-                or product_filter in str(item.get('product_sku', '')).lower()
-                for item in o.get('items', [])
-            )
-        ]
 
-    # 手动分页（因为原方法不支持分页）
-    total = len(orders)
-    start_idx = (page - 1) * per_page
-    end_idx = start_idx + per_page
-    paginated_orders = orders[start_idx:end_idx]
-    
     return APIResponse.paginated(
-        data=paginated_orders,
+        data=orders,
         total=total,
         page=page,
         per_page=per_page,

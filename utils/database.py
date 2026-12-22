@@ -182,6 +182,7 @@ def init_database():
         'CREATE INDEX IF NOT EXISTS idx_transactions_product_date ON transactions (product_id, transaction_date)',
         'CREATE INDEX IF NOT EXISTS idx_orders_status_date ON orders (status, order_date)',
         'CREATE INDEX IF NOT EXISTS idx_products_min_stock ON products (min_stock, quantity)',
+        'CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items (order_id)',
     ]
     for idx_sql in additional_indexes:
         try:

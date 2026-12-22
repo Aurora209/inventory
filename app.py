@@ -80,6 +80,21 @@ def create_app(config_name=None):
         logging.getLogger(__name__).info("数据库初始化完成")
     except Exception as e:
         logging.getLogger(__name__).error(f"数据库初始化失败: {e}")
+
+    # 每日自动备份（当天无备份时补一份，失败不影响启动）
+    try:
+        from utils.backup import ensure_daily_backup
+        backup_file = ensure_daily_backup()
+        if backup_file:
+            logging.getLogger(__name__).info("每日自动备份完成: %s", backup_file)
+    except Exception as e:
+        logging.getLogger(__name__).warning("每日自动备份失败: %s", e)
+
+    # SECRET_KEY 未显式设置时提醒（生产环境建议务必设置）
+    if not os.getenv('SECRET_KEY'):
+        logging.getLogger(__name__).warning(
+            "SECRET_KEY 未通过环境变量设置，当前使用默认值；生产环境请设置 SECRET_KEY 环境变量"
+        )
     
     # 错误处理
     @app.errorhandler(HTTPException)

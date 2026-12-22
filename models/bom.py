@@ -47,7 +47,23 @@ class BOM(BaseModel):
     @classmethod
     def get_by_product(cls, product_id):
         """根据产品获取BOM"""
-        query = '''
+        return cls._query_bom('b.product_id = ?', (product_id,))
+
+    @classmethod
+    def get_all_bom_items(cls, product_id=None):
+        """批量获取 BOM（含物料信息），供报表使用，避免逐产品 N+1 查询。
+
+        可选 product_id 只取单个产品的 BOM。
+        """
+        if product_id:
+            return cls._query_bom('b.product_id = ?', (product_id,))
+        return cls._query_bom(None, ())
+
+    @classmethod
+    def _query_bom(cls, where_sql, params):
+        """BOM 查询的统一实现（含物料信息与成本/单位换算后处理）。"""
+        where_clause = f'WHERE {where_sql}' if where_sql else ''
+        query = f'''
             SELECT b.*, 
                    p.name as product_name,
                    p.sku as product_sku,
@@ -64,12 +80,12 @@ class BOM(BaseModel):
             JOIN products p ON b.product_id = p.id
             JOIN products m ON b.material_id = m.id
             LEFT JOIN categories mc ON m.category_id = mc.id
-            WHERE b.product_id = ?
-            ORDER BY m.name
+            {where_clause}
+            ORDER BY b.product_id, m.name
         '''
-        rows = cls.execute_query(query, (product_id,))
+        rows = cls.execute_query(query, params)
         result = serialize_rows(rows)
-        
+
         for item in result:
             # 优先使用BOM表中的unit字段，如果为空则使用物料的unit字段
             item['unit'] = item.get('unit') or item.get('material_unit', '个')
