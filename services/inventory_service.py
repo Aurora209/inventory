@@ -59,51 +59,55 @@ class InventoryService:
             }
 
     @staticmethod
-    def get_stock_alerts():
-        """获取库存预警"""
+    def get_stock_alerts(category_ids=None, limit=None):
+        """获取库存预警。
+
+        使用 SQL 直接筛选预警产品（修复旧实现只检查前 50 个产品的分页问题），
+        支持按分类 ID 列表过滤（含子分类）。
+        """
         try:
-            products_data = Product.get_all()
-            if isinstance(products_data, dict) and 'products' in products_data:
-                products = products_data['products']
-            else:
-                products = products_data
+            where_parts = [
+                '(p.quantity <= 0 OR (p.min_stock > 0 AND p.quantity <= p.min_stock))'
+            ]
+            params = []
 
+            if category_ids:
+                placeholders = ','.join(['?'] * len(category_ids))
+                where_parts.append(f'p.category_id IN ({placeholders})')
+                params.extend(int(cid) for cid in category_ids)
+
+            query = f'''SELECT p.id, p.name, p.sku, p.quantity, p.min_stock,
+                    p.category_id, c.name as category_name
+                FROM products p
+                LEFT JOIN categories c ON p.category_id = c.id
+                WHERE {' AND '.join(where_parts)}
+                ORDER BY p.quantity ASC, p.name ASC'''
+
+            if limit is not None:
+                query += f' LIMIT {max(1, int(limit))}'
+
+            rows = Product.execute_query(query, tuple(params))
             alerts = []
-
-            if not products:
-                return alerts
-
-            for product in products:
-                try:
-                    quantity = float(product.get('quantity', 0) or 0)
-                    min_stock = float(product.get('min_stock', 0) or 0)
-                    name = product.get('name', '未知产品')
-                    sku = product.get('sku', '')
-
-                    if quantity == 0:
-                        status = 'zero'
-                        message = '库存为零'
-                    elif min_stock > 0 and quantity <= min_stock:
-                        status = 'low'
-                        message = '库存偏低'
-                    else:
-                        continue
-
-                    alerts.append({
-                        'id': product.get('id', 0) or 0,
-                        'product_name': name,
-                        'sku': sku,
-                        'category_id': product.get('category_id'),
-                        'category_name': product.get('category_name', ''),
-                        'current_quantity': quantity,
-                        'min_stock': min_stock,
-                        'status': status,
-                        'message': message
-                    })
-                except (ValueError, TypeError) as e:
-                    logger.warning("处理产品预警信息时出错 (产品ID: %s): %s", product.get('id'), e)
-                    continue
-
+            for product in rows:
+                quantity = float(product.get('quantity', 0) or 0)
+                min_stock = float(product.get('min_stock', 0) or 0)
+                if quantity == 0:
+                    status = 'zero'
+                    message = '库存为零'
+                else:
+                    status = 'low'
+                    message = '库存偏低'
+                alerts.append({
+                    'id': product.get('id', 0) or 0,
+                    'product_name': product.get('name', '未知产品'),
+                    'sku': product.get('sku', ''),
+                    'category_id': product.get('category_id'),
+                    'category_name': product.get('category_name', ''),
+                    'current_quantity': quantity,
+                    'min_stock': min_stock,
+                    'status': status,
+                    'message': message
+                })
             return alerts
         except Exception as e:
             logger.exception("获取库存预警时发生未预期的错误: %s", e)
