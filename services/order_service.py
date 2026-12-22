@@ -161,6 +161,41 @@ class OrderTransactionCreator:
         return True
 
     @staticmethod
+    def _validate_sales_stock_in_conn(conn, items: List[Dict[str, Any]]) -> None:
+        """销售出库前校验库存：同一产品多行合并计算，任一不足整单拒绝。
+
+        必须在调用方事务内、且在回滚旧交易之后调用，这样改单重建时
+        看到的是回滚后的真实库存，不会误判。
+        """
+        required_by_product: Dict[int, float] = {}
+        for item in items or []:
+            if not item.get('product_id'):
+                continue
+            quantity = float(item.get('quantity', 0) or 0)
+            if quantity <= 0:
+                continue
+            product_id = int(item['product_id'])
+            required_by_product[product_id] = required_by_product.get(product_id, 0.0) + quantity
+
+        for product_id, required in required_by_product.items():
+            row = conn.execute(
+                'SELECT name, sku, quantity, unit FROM products WHERE id = ?',
+                (product_id,)
+            ).fetchone()
+            if row is None:
+                raise ValidationError(f"产品 {product_id} 不存在，无法完成销售订单")
+            current = float(row['quantity'] or 0)
+            if required > current + 1e-9:
+                label = row['name'] or str(product_id)
+                if row['sku']:
+                    label = f"{label}（{row['sku']}）"
+                unit = row['unit'] or ''
+                raise ValidationError(
+                    f"库存不足：{label} 现有 {current:g}{unit}，"
+                    f"本单需要 {required:g}{unit}，请先补货或修改订单数量"
+                )
+
+    @staticmethod
     def create_from_order(order: Dict[str, Any]) -> bool:
         """从订单创建库存交易记录"""
         try:
@@ -168,6 +203,8 @@ class OrderTransactionCreator:
                 OrderTransactionCreator.create_from_order_in_conn(conn, order)
                 conn.commit()
                 return True
+        except ValidationError:
+            raise
         except Exception as e:
             logger.error("创建订单交易记录失败: %s", e)
             raise DatabaseError(f"创建交易记录失败: {str(e)}")
@@ -188,6 +225,9 @@ class OrderTransactionCreator:
         else:
             logger.warning("未知的订单类型: %s", order_type)
             return False
+
+        if transaction_type == 'out':
+            OrderTransactionCreator._validate_sales_stock_in_conn(conn, items)
 
         for item in items:
             if not item.get('product_id'):
@@ -383,6 +423,9 @@ class OrderService:
                 logger.info("订单创建成功: ID=%s, 订单号=%s", order['id'], order['order_number'])
                 return order
 
+            except ValidationError:
+                conn.rollback()
+                raise
             except Exception as e:
                 conn.rollback()
                 # 区分订单号重复和其他数据库错误
@@ -453,6 +496,9 @@ class OrderService:
                 logger.info("订单更新成功: ID=%s", order_id)
                 return updated_order
 
+            except ValidationError:
+                conn.rollback()
+                raise
             except Exception as e:
                 conn.rollback()
                 logger.error("订单更新失败: %s", e)
