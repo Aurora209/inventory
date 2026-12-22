@@ -120,6 +120,12 @@ API 路由统一使用 `/api` 前缀，按业务模块拆分在 `routes/` 下。
 python -m compileall -q app.py config.py logging_config.py models routes services utils
 ```
 
+运行测试套件：
+
+```bash
+python -m pytest tests/ -q
+```
+
 也可以启动服务后访问：
 
 ```text

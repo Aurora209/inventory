@@ -103,6 +103,23 @@ def list_backups():
     return backups
 
 
+def ensure_daily_backup():
+    """确保每天至少有一份备份：当天没有备份时自动创建一份。
+
+    在应用启动时调用，代价只是一次目录扫描。
+    """
+    try:
+        today = datetime.date.today()
+        backups = list_backups()
+        for backup in backups:
+            if backup['created_time'].date() == today:
+                return None  # 今天已有备份
+        return backup_database()
+    except Exception as e:
+        logger.error("每日自动备份检查失败: %s", e, exc_info=True)
+        return None
+
+
 def cleanup_old_backups(keep_count=10):
     """清理旧的备份文件，只保留指定数量的最新备份"""
     backups = list_backups()

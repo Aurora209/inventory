@@ -72,6 +72,87 @@ class Order(BaseModel):
             pass
 
     @classmethod
+    def get_orders_page(cls, order_type=None, status=None, search=None,
+                        supplier=None, product=None, page=1, per_page=20):
+        """分页获取订单：搜索/筛选/分页全部下推到 SQL。
+
+        返回 (当页订单列表, 符合条件的总数)。
+        """
+        where_parts = []
+        params = []
+
+        if order_type:
+            where_parts.append('order_type = ?')
+            params.append(order_type)
+        if status:
+            where_parts.append('status = ?')
+            params.append(status)
+
+        # 订单字段搜索 + 订单项/关联产品搜索（EXISTS 子查询）
+        if search:
+            like = f'%{search}%'
+            where_parts.append(
+                '(order_number LIKE ? OR customer_supplier LIKE ?'
+                ' OR EXISTS ('
+                'SELECT 1 FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id'
+                ' WHERE oi.order_id = orders.id'
+                ' AND (oi.description LIKE ? OR p.name LIKE ? OR p.sku LIKE ?)))'
+            )
+            params.extend([like, like, like, like, like])
+
+        if supplier:
+            where_parts.append('customer_supplier LIKE ?')
+            params.append(f'%{supplier}%')
+
+        if product:
+            like = f'%{product}%'
+            where_parts.append(
+                'EXISTS ('
+                'SELECT 1 FROM order_items oi LEFT JOIN products p ON oi.product_id = p.id'
+                ' WHERE oi.order_id = orders.id'
+                ' AND (oi.description LIKE ? OR p.name LIKE ? OR p.sku LIKE ?))'
+            )
+            params.extend([like, like, like])
+
+        where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ''
+
+        # 计数
+        count_query = f'SELECT COUNT(*) as total FROM orders {where_sql}'
+        count_rows = cls.execute_query(count_query, tuple(params))
+        total = int(count_rows[0]['total']) if count_rows else 0
+
+        # 分页取当页订单
+        safe_page = max(1, int(page))
+        safe_per_page = max(1, int(per_page))
+        offset = (safe_page - 1) * safe_per_page
+        page_query = (
+            f'SELECT * FROM orders {where_sql}'
+            ' ORDER BY order_date DESC, created_at DESC'
+            f' LIMIT {safe_per_page} OFFSET {offset}'
+        )
+        rows = cls.execute_query(page_query, tuple(params))
+        orders = serialize_rows(rows)
+
+        # 只为当页订单批量加载订单项（复用修复 N+1 的批量查询）
+        if orders:
+            order_ids = [o['id'] for o in orders]
+            placeholders = ','.join(['?'] * len(order_ids))
+            items_query = f'''SELECT oi.*, p.name as product_name, p.sku as product_sku
+                FROM order_items oi
+                LEFT JOIN products p ON oi.product_id = p.id
+                WHERE oi.order_id IN ({placeholders})
+                ORDER BY oi.id'''
+            all_items = OrderItem.execute_query(items_query, tuple(order_ids))
+            items_by_order = {}
+            for item in all_items:
+                oid = item['order_id']
+                items_by_order.setdefault(oid, []).append(item)
+            for order in orders:
+                order['items'] = items_by_order.get(order['id'], [])
+
+        return orders, total
+
+    @classmethod
     def get_all(cls, order_type=None, status=None):
         """获取所有订单（已修复 N+1 查询）"""
         query = 'SELECT * FROM orders WHERE 1=1'
