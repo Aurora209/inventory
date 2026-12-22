@@ -86,11 +86,18 @@ def create_app(config_name=None):
     # 每日自动备份（当天无备份时补一份，失败不影响启动）
     try:
         from utils.backup import ensure_daily_backup
-        backup_file = ensure_daily_backup()
-        if backup_file:
-            logging.getLogger(__name__).info("每日自动备份完成: %s", backup_file)
+        ensure_daily_backup()
     except Exception as e:
         logging.getLogger(__name__).warning("每日自动备份失败: %s", e)
+
+    # 审计日志保留期清理（默认保留 30 天，失败不影响启动）
+    try:
+        from models.audit_log import AuditLog
+        pruned = AuditLog.prune_old_events(retain_days=30)
+        if pruned:
+            logging.getLogger(__name__).info("审计日志清理完成: %s 条", pruned)
+    except Exception as e:
+        logging.getLogger(__name__).warning("审计日志清理失败: %s", e)
 
     # SECRET_KEY 未显式设置时提醒（生产环境建议务必设置）
     if not os.getenv('SECRET_KEY'):
