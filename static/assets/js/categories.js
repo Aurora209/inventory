@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('categories');
 
@@ -13,7 +13,7 @@ const modalMessageEl = document.getElementById('category-modal-message');
 let categories = [];
 let flatCategories = [];
 let editingCategory = null;
-const collapsedCategories = new Set(JSON.parse(localStorage.getItem('collapsedCategories') || '[]'));
+const collapsedCategories = (() => { try { return new Set(JSON.parse(localStorage.getItem('collapsedCategories') || '[]')); } catch { return new Set(); } })();
 
 function flatten(nodes = [], level = 1, parentPath = '', parentName = '') {
   return nodes.flatMap(node => {
@@ -74,7 +74,7 @@ function renderTree() {
       const id = Number(row.dataset.toggleId);
       if (collapsedCategories.has(id)) collapsedCategories.delete(id);
       else collapsedCategories.add(id);
-      localStorage.setItem('collapsedCategories', JSON.stringify([...collapsedCategories]));
+      try { localStorage.setItem('collapsedCategories', JSON.stringify([...collapsedCategories])); } catch { /* 存储不可用时忽略 */ }
       renderTree();
     };
     row.addEventListener('click', e => { if (!e.target.closest('button')) toggle(); });
@@ -166,7 +166,7 @@ function openModal(id = null, parentId = null) {
   nameEl.focus();
 }
 function closeModal() { modalEl.style.display = 'none'; document.body.style.overflow = ''; editingCategory = null; }
-async function saveCategory() { const name = nameEl.value.trim(); if (!name) return setMessage(modalMessageEl, '请输入分类名称', 'error'); try { if (editingCategory) await apiPut(`/categories/${editingCategory.id}`, { name }, '更新分类失败'); else await apiPost('/categories', { name, parent_id: parentEl.value ? Number(parentEl.value) : null }, '创建分类失败'); closeModal(); await loadCategories(); setMessage(messageEl, editingCategory ? '分类已更新' : '分类已创建', 'ok'); } catch (error) { setMessage(modalMessageEl, error.message, 'error'); } }
+async function saveCategory() { const saveBtn = document.getElementById('save-category'); if (saveBtn.disabled) return; const name = nameEl.value.trim(); if (!name) return setMessage(modalMessageEl, '请输入分类名称', 'error'); const wasEditing = !!editingCategory; saveBtn.disabled = true; try { if (editingCategory) await apiPut(`/categories/${editingCategory.id}`, { name }, '更新分类失败'); else await apiPost('/categories', { name, parent_id: parentEl.value ? Number(parentEl.value) : null }, '创建分类失败'); closeModal(); await loadCategories(); setMessage(messageEl, wasEditing ? '分类已更新' : '分类已创建', 'ok'); } catch (error) { setMessage(modalMessageEl, error.message, 'error'); } finally { saveBtn.disabled = false; } }
 async function deleteCategory(id) { try { const usage = await apiGet(`/categories/${id}/usage`, '检查分类使用情况失败'); const count = usage.data.product_count || 0; const category = flatCategories.find(c => Number(c.id) === id); const children = flatCategories.filter(c => c.path.startsWith(`${category?.path || ''} /`)).length; const warning = count || children ? `该分类下有 ${count} 个产品、${children} 个子分类，确认删除？` : '确认删除这个分类？'; if (!confirm(warning)) return; await apiDelete(`/categories/${id}`, '删除分类失败'); await loadCategories(); setMessage(messageEl, '分类已删除', 'ok'); } catch (error) { setMessage(messageEl, error.message, 'error'); } }
 
 document.getElementById('add-root-category').addEventListener('click', () => openModal()); document.getElementById('refresh-categories')?.addEventListener('click', loadCategories); document.getElementById('close-category-modal').addEventListener('click', closeModal); document.getElementById('cancel-category').addEventListener('click', closeModal); document.getElementById('save-category').addEventListener('click', saveCategory); modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModal(); }); nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') saveCategory(); });

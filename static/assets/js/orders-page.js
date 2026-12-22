@@ -1,12 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026062214';
-
-function debounce(fn, delay) {
-  let timer = null;
-  return function (...args) {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn.apply(this, args), delay);
-  };
-}
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122201';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -352,8 +344,12 @@ async function deleteOrder(id) {
 
 async function handleOrderAction(button) {
   const { action, id } = button.dataset;
-  if (!action || !id) return;
+  if (!action || !id || button.disabled) return;
+  if (action === 'cancel' && !confirm(`确认取消该${typeLabel}订单？已完成订单的库存变动将回滚。`)) return;
+  if (action === 'delete' && !confirm(`确认删除该${typeLabel}订单？此操作不可恢复。`)) return;
 
+  const originalText = button.textContent;
+  button.disabled = true;
   try {
     if (action === 'view') {
       const detail = await apiGet(`/orders/${id}`);
@@ -369,18 +365,19 @@ async function handleOrderAction(button) {
     if (action === 'revert') await postAction(`/orders/${id}/revert`);
     if (action === 'cancel') await postAction(`/orders/${id}/cancel`);
     if (action === 'delete') {
-      button.disabled = true;
       button.textContent = '删除中...';
       await deleteOrder(id);
       button.closest('tr')?.remove();
       closeOrderModals();
     }
-    await loadStats();
-    await loadOrders();
+    if (action === 'view' || action === 'edit') return;
+    await Promise.all([loadStats(), loadOrders()]);
     setMessage(messageEl, `${typeLabel}订单操作成功`, 'ok');
   } catch (error) {
-    button.disabled = false;
     setMessage(messageEl, error.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = originalText;
   }
 }
 
@@ -503,6 +500,7 @@ function openEditOrder(order) {
 }
 
 async function saveOrderEdit() {
+  await withButtonBusy(saveOrderEditButton, async () => {
   try {
     if (!currentOrder?.id) throw new Error(`没有可编辑的${typeLabel}订单`);
     const items = editOrderItems
@@ -536,16 +534,15 @@ async function saveOrderEdit() {
 
     closeOrderModals();
     setMessage(messageEl, `${typeLabel}订单修改成功`, 'ok');
-    const refreshed = await apiGet(`/orders/${currentOrder.id}`);
-    currentOrder = refreshed.data;
-    await loadStats();
-    await loadOrders();
+    await Promise.all([loadStats(), loadOrders()]);
   } catch (error) {
     setMessage(editMessageEl, error.message, 'error');
   }
+  });
 }
 
 async function createOrder() {
+  await withButtonBusy(createOrderButton, async () => {
   try {
     const items = createOrderItems
       .map(item => ({
@@ -563,15 +560,7 @@ async function createOrder() {
     }
 
     const manualOrderNumber = createOrderNumber?.value.trim();
-
-    // 手动输入订单号时，先检查是否已存在
-    if (manualOrderNumber) {
-      const searchResult = await apiGet(`/orders?search=${encodeURIComponent(manualOrderNumber)}&per_page=1`);
-      const orders = searchResult.data || [];
-      if (orders.some(o => (o.order_number || '').trim().toLowerCase() === manualOrderNumber.trim().toLowerCase())) {
-        throw new Error(`订单号「${manualOrderNumber}」已存在，请勿重复提交`);
-      }
-    }
+    if (Number(createShippingCost.value || 0) < 0) throw new Error('运费不能为负数');
 
     await apiPost('/orders', {
       ...(manualOrderNumber ? { order_number: manualOrderNumber } : {}),
@@ -601,24 +590,32 @@ async function createOrder() {
     createOrderItems = [{ product_id: null, description: '', quantity: 0, unit_price: 0, unit: '个', sku: '' }];
     renderCreateRows();
     if (createOrderSection) createOrderSection.style.display = 'none';
-    setMessage(createMessageEl, `${typeLabel}订单创建成功`, 'ok');
-    await loadStats();
-    await loadOrders();
+    setMessage(messageEl, `${typeLabel}订单创建成功`, 'ok');
+    await Promise.all([loadStats(), loadOrders()]);
   } catch (error) {
     setMessage(createMessageEl, error.message, 'error');
   }
+  });
 }
 
-async function loadOrders() {
+let ordersPage = 1;
+let ordersLoadSeq = 0;
+async function loadOrders(page = ordersPage) {
+  const seq = ++ordersLoadSeq;
+  ordersPage = page;
   try {
     statusEl.textContent = `正在加载${typeLabel}订单...`;
-    const params = new URLSearchParams({ page: '1', per_page: '50', order_type: pageType });
+    const params = new URLSearchParams({ page: String(page), per_page: '20', order_type: pageType });
     if (supplierSearchInput.value.trim()) params.set('supplier', supplierSearchInput.value.trim());
     if (productSearchInput.value.trim()) params.set('product', productSearchInput.value.trim());
     if (statusSelect.value) params.set('status', statusSelect.value);
 
     const result = await apiGet(`/orders?${params.toString()}`);
+    if (seq !== ordersLoadSeq) return;
     const orders = result.data || [];
+    renderPagination(document.getElementById('pagination-bar'),
+      result.pagination || { page, total_pages: 1, total: orders.length },
+      (p) => loadOrders(p));
 
     bodyEl.innerHTML = orders.length ? orders.map(item => `
       <tr>
@@ -655,12 +652,12 @@ bodyEl?.addEventListener('click', (event) => {
   if (!button || !bodyEl.contains(button)) return;
   handleOrderAction(button);
 });
-searchButton?.addEventListener('click', loadOrders);
-supplierSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(); });
-productSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(); });
-supplierSearchInput?.addEventListener('input', debounce(loadOrders, 300));
-productSearchInput?.addEventListener('input', debounce(loadOrders, 300));
-statusSelect?.addEventListener('change', loadOrders);
+searchButton?.addEventListener('click', () => loadOrders(1));
+supplierSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(1); });
+productSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(1); });
+supplierSearchInput?.addEventListener('input', debounce(() => loadOrders(1), 300));
+productSearchInput?.addEventListener('input', debounce(() => loadOrders(1), 300));
+statusSelect?.addEventListener('change', () => loadOrders(1));
 resetButton?.addEventListener('click', () => {
   supplierSearchInput.value = '';
   productSearchInput.value = '';
@@ -696,8 +693,7 @@ closeEditOrderButton.addEventListener('click', closeOrderModals);
 addEditItemRowButton.addEventListener('click', addEditRow);
 saveOrderEditButton.addEventListener('click', saveOrderEdit);
 
-createOrderDate.value = new Date().toISOString().slice(0, 10);
+const nowLocal = new Date();
+createOrderDate.value = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
 
-await loadProducts();
-await loadStats();
-await loadOrders();
+await Promise.allSettled([loadProducts(), loadStats(), loadOrders()]);

@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026062214';
-import { API_ORIGIN } from './config.js?v=2026051301';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122201';
+import { API_ORIGIN } from './config.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -352,27 +352,27 @@ async function loadBaseData() {
   renderCategoryOptions();
 }
 
+function filterBomList() {
+  const keyword = searchInput.value.trim().toLowerCase();
+  let filtered = keyword
+    ? bomProducts.filter(item => String(item.name || '').toLowerCase().includes(keyword) || String(item.sku || '').toLowerCase().includes(keyword))
+    : bomProducts;
+  if (categoryFilterSelect.value) {
+    const categoryIds = getDescendantCategoryIds(categoryFilterSelect.value);
+    filtered = filtered.filter(item => categoryIds.has(String(item.category_id || '')));
+  }
+  renderBomList(filtered);
+  summaryEl.textContent = `共 ${filtered.length} 个产品`;
+  statusEl.textContent = `已加载 ${filtered.length} 个成品 BOM`;
+}
+
 async function loadBomList() {
   try {
     statusEl.textContent = '正在加载 BOM...';
     const data = await fetchJsonByUrl(`${API_ORIGIN}/api/bom`, '加载 BOM 失败');
     const rawItems = Array.isArray(data?.data) ? data.data : [];
     bomProducts = rawItems.filter(item => item.product_type === 'finished' && (item.bomItems?.length || item.bom_items?.length || 0) > 0);
-    renderCategoryOptions();
-
-    const keyword = searchInput.value.trim().toLowerCase();
-    let filtered = keyword
-      ? bomProducts.filter(item => String(item.name || '').toLowerCase().includes(keyword) || String(item.sku || '').toLowerCase().includes(keyword))
-      : bomProducts;
-
-    if (categoryFilterSelect.value) {
-      const categoryIds = getDescendantCategoryIds(categoryFilterSelect.value);
-      filtered = filtered.filter(item => categoryIds.has(String(item.category_id || '')));
-    }
-
-    renderBomList(filtered);
-    summaryEl.textContent = `共 ${filtered.length} 个产品`;
-    statusEl.textContent = `已加载 ${filtered.length} 个成品 BOM`;
+    filterBomList();
     setMessage(messageEl, 'BOM 列表加载成功', 'ok');
   } catch (error) {
     statusEl.textContent = '加载失败';
@@ -804,6 +804,22 @@ function addNewBomTempItem() {
   const material = allProducts.find(item => Number(item.id) === materialId);
   const productId = Number(addBomProductSelect.value);
   const inputValue = Number(addBomMaterialQuantity.value);
+  if (!productId) {
+    setMessage(addBomMessageEl, '请先选择成品', 'error');
+    return;
+  }
+  if (!materialId || !material) {
+    setMessage(addBomMessageEl, '请先选择物料', 'error');
+    return;
+  }
+  if (!Number.isFinite(inputValue) || inputValue <= 0) {
+    setMessage(addBomMessageEl, '配比百分比/用量须为大于 0 的数字', 'error');
+    return;
+  }
+  if (Number(addBomMaterialPrice.value || 0) < 0) {
+    setMessage(addBomMessageEl, '物料单价不能为负数', 'error');
+    return;
+  }
   const productCapacity = Number(addBomProductQuantity.value);
   const productCapacityUnit = addBomProductUnit.value.trim();
   const materialKind = getProductMaterialKind(material);
@@ -819,14 +835,6 @@ function addNewBomTempItem() {
     ? `${formatNumber(productCapacityInBomUnit)} ${unit} × ${formatNumber(inputValue)}% × ${usageCount} = ${formatNumber(quantityRequired)} ${unit}`
     : `${formatNumber(inputValue)} ${unit} × ${usageCount} = ${formatNumber(quantityRequired)} ${unit}`;
 
-  if (!productId) {
-    setMessage(addBomMessageEl, '请先选择成品', 'error');
-    return;
-  }
-  if (!materialId || !material || !inputValue) {
-    setMessage(addBomMessageEl, '请选择物料并填写配比百分比/用量', 'error');
-    return;
-  }
   if (materialKind.key === 'main' && (!productCapacity || !productCapacityUnit)) {
     setMessage(addBomMessageEl, '主原材料需要先填写产品容量/总量和单位', 'error');
     return;
@@ -957,8 +965,9 @@ function onDetailMaterialChange() {
   }
 }
 
-searchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadBomList(); });
-categoryFilterSelect?.addEventListener('change', loadBomList);
+searchInput?.addEventListener('input', debounce(filterBomList, 200));
+searchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') filterBomList(); });
+categoryFilterSelect?.addEventListener('change', filterBomList);
 closeDetailButton?.addEventListener('click', closeDetails);
 addBomProductSelect?.addEventListener('change', onAddBomProductChange);
 addBomMaterialCategorySelect?.addEventListener('change', onAddBomMaterialCategoryChange);

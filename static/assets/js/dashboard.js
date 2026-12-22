@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('dashboard');
 
@@ -170,14 +170,9 @@ async function reloadTransactions() {
 }
 
 alertCategoryFilterEl?.addEventListener('change', reloadAlerts);
-alertCategoryFilterEl?.addEventListener('input', reloadAlerts);
 alertLimitFilterEl?.addEventListener('change', reloadAlerts);
-alertLimitFilterEl?.addEventListener('input', reloadAlerts);
 transactionCategoryFilterEl?.addEventListener('change', reloadTransactions);
-transactionCategoryFilterEl?.addEventListener('input', reloadTransactions);
 transactionFilterEl?.addEventListener('change', reloadTransactions);
-transactionFilterEl?.addEventListener('input', reloadTransactions);
 transactionLimitFilterEl?.addEventListener('change', reloadTransactions);
-transactionLimitFilterEl?.addEventListener('input', reloadTransactions);
 
 loadDashboard();

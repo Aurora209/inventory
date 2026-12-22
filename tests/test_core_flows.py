@@ -251,3 +251,30 @@ def test_docker_compose_volumes_match_image_data_dir():
     assert './logs:/logs' in compose
     assert '/app/data' not in compose
     assert 'INVENTORY_DATA_DIR=/data' in compose
+
+
+def test_css_bundle_single_request_and_gzip(client):
+    resp = client.get('/static/assets/css/bundle.css?v=2026122201',
+                      headers={'Accept-Encoding': 'gzip'})
+    assert resp.status_code == 200
+    assert resp.headers.get('Content-Encoding') == 'gzip'
+    assert 'immutable' in (resp.headers.get('Cache-Control') or '')
+    import gzip as gzip_module
+    body = gzip_module.decompress(resp.data).decode('utf-8')
+    assert '@import' not in body
+    assert '.pagination-bar' in body
+    # ETag 协商返回 304
+    resp2 = client.get('/static/assets/css/bundle.css',
+                       headers={'If-None-Match': resp.headers.get('ETag')})
+    assert resp2.status_code == 304
+
+
+def test_dashboard_summary_stock_counts(client):
+    _create_product(client, _sku('ZERO'), '零库存品', quantity=0, price=1)
+    low = _create_product(client, _sku('LOW'), '低库存品', quantity=1, price=1)
+    resp = client.put(f'/api/products/{low}', json={'min_stock': 5})
+    assert resp.status_code == 200
+    summary = client.get('/api/dashboard').get_json()['data']['summary']
+    assert summary['zero_stock_count'] >= 1
+    assert summary['low_stock_only_count'] >= 1
+    assert summary['low_stock_count'] >= summary['low_stock_only_count']

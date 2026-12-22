@@ -1,5 +1,5 @@
 """Flask 应用入口与应用工厂。"""
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 import os
@@ -75,6 +75,40 @@ def create_app(config_name=None):
     app.register_blueprint(audit_bp, url_prefix='/api')
     register_page_routes(app)
 
+    # CSS 合并：按 styles.css 的 @import 顺序拼成单文件，避免每页 27 个串行请求
+    _css_bundle_cache = {}
+
+    @app.route('/static/assets/css/bundle.css')
+    def css_bundle():
+        import hashlib
+        import re as _re
+        css_dir = os.path.join(app.static_folder, 'assets', 'css')
+        manifest_path = os.path.join(css_dir, 'styles.css')
+        try:
+            manifest_mtime = os.path.getmtime(manifest_path)
+            imports = _re.findall(r'@import url\("([^"?]+)', open(manifest_path, encoding='utf-8').read())
+            stamp = max([manifest_mtime] + [os.path.getmtime(os.path.join(css_dir, name)) for name in imports])
+        except OSError:
+            return Response('/* css bundle unavailable */', mimetype='text/css', status=500)
+        cached = _css_bundle_cache.get('bundle')
+        if not cached or cached[0] != stamp:
+            parts = []
+            for name in imports:
+                with open(os.path.join(css_dir, name), encoding='utf-8') as fh:
+                    parts.append(f'/* {name} */\n' + fh.read())
+            body = '\n'.join(parts)
+            etag = hashlib.sha256(body.encode('utf-8')).hexdigest()[:16]
+            _css_bundle_cache['bundle'] = (stamp, body, etag)
+            cached = _css_bundle_cache['bundle']
+        _, body, etag = cached
+        if request.headers.get('If-None-Match') == etag:
+            return Response(status=304)
+        response = Response(body, mimetype='text/css')
+        response.headers['ETag'] = etag
+        response.headers['Cache-Control'] = 'no-cache'
+        return response
+
+
     # 初始化数据库
     try:
         from utils.database import init_database
@@ -119,6 +153,25 @@ def create_app(config_name=None):
         logging.getLogger(__name__).exception("未处理异常: %s", error)
         return APIResponse.internal_error()
     
+    # 静态资源缓存与 gzip：带 ?v= 版本号的资源长期缓存，文本响应压缩传输
+    @app.after_request
+    def _static_cache_and_gzip(response):
+        if request.path.startswith('/static/') and request.args.get('v'):
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        if (response.status_code == 200
+                and 'gzip' in (request.headers.get('Accept-Encoding') or '')
+                and not response.headers.get('Content-Encoding')
+                and (response.mimetype or '').startswith(('text/', 'application/json', 'application/javascript'))):
+            response.direct_passthrough = False
+            data = response.get_data()
+            if len(data) > 1024:
+                import gzip as _gzip
+                response.set_data(_gzip.compress(data, compresslevel=6))
+                response.headers['Content-Encoding'] = 'gzip'
+                response.headers['Content-Length'] = str(len(response.get_data()))
+                response.headers.add('Vary', 'Accept-Encoding')
+        return response
+
     # 审计日志：自动记录 /api/ 访问（排除审计查询端点自身，避免自记录）
     @app.after_request
     def _audit_api_access(response):

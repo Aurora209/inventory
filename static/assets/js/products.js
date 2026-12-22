@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -41,6 +41,9 @@ const saveProductButton = document.getElementById('save-product-button');
 let categories = [];
 let categoryPathMap = new Map();
 let currentEditingProduct = null;
+let currentPage = 1;
+let loadSeq = 0;
+const PAGE_SIZE = 20;
 
 function formatProductType(value) {
   return value === 'raw_material' ? '原材料' : '成品';
@@ -203,25 +206,34 @@ async function deleteProduct(product) {
   }
 }
 
-async function loadProducts() {
+async function loadStats() {
+  try {
+    const result = await apiGet('/dashboard');
+    const summary = result.data.summary || {};
+    document.getElementById('stat-total-products').textContent = summary.total_products ?? 0;
+    document.getElementById('stat-low-stock').textContent = summary.low_stock_only_count ?? 0;
+    document.getElementById('stat-zero-stock').textContent = summary.zero_stock_count ?? 0;
+    document.getElementById('stat-total-categories').textContent = categories.length;
+  } catch { /* 统计失败不阻塞列表 */ }
+}
+
+async function loadProducts(page = currentPage) {
+  const seq = ++loadSeq;
+  currentPage = page;
   try {
     statusEl.textContent = '正在加载产品...';
     const params = new URLSearchParams();
     if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
     if (categorySelect.value) params.set('category_id', categorySelect.value);
-    params.set('page', '1');
-    params.set('per_page', '100');
+    params.set('page', String(page));
+    params.set('per_page', String(PAGE_SIZE));
 
     const result = await apiGet(`/products?${params.toString()}`);
+    if (seq !== loadSeq) return;
     let products = result.data || [];
-
-    const lowStockCount = products.filter(item => Number(item.quantity ?? 0) > 0 && Number(item.min_stock ?? 0) > 0 && Number(item.quantity ?? 0) <= Number(item.min_stock ?? 0)).length;
-    const zeroStockCount = products.filter(item => Number(item.quantity ?? 0) === 0).length;
-    document.getElementById('stat-total-products').textContent = products.length;
-    document.getElementById('stat-low-stock').textContent = lowStockCount;
-    document.getElementById('stat-zero-stock').textContent = zeroStockCount;
-    document.getElementById('stat-total-categories').textContent = categories.length;
-    productsSummaryEl.textContent = `共 ${products.length} 个产品`;
+    const pagination = result.pagination || { page, total_pages: 1, total: products.length };
+    productsSummaryEl.textContent = `共 ${pagination.total} 个产品`;
+    renderPagination(document.getElementById('pagination-bar'), pagination, (p) => loadProducts(p));
 
     bodyEl.innerHTML = products.length ? products.map(item => {
       const quantity = Number(item.current_stock ?? item.quantity ?? 0);
@@ -268,17 +280,18 @@ async function loadProducts() {
   }
 }
 
-searchButton?.addEventListener('click', loadProducts);
+searchButton?.addEventListener('click', () => loadProducts(1));
+searchInput.addEventListener('input', debounce(() => loadProducts(1), 300));
 searchInput.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') loadProducts();
+  if (event.key === 'Enter') loadProducts(1);
 });
-categorySelect.addEventListener('change', loadProducts);
+categorySelect.addEventListener('change', () => loadProducts(1));
 exportProductsButton?.addEventListener('click', () => {
   setMessage(messageEl, '导出功能稍后补充，当前可先使用筛选和编辑功能。', '');
 });
 openCreateProductModalButton.addEventListener('click', openCreateModal);
-createProductButton.addEventListener('click', createProduct);
-saveProductButton.addEventListener('click', saveProduct);
+createProductButton.addEventListener('click', () => withButtonBusy(createProductButton, createProduct));
+saveProductButton.addEventListener('click', () => withButtonBusy(saveProductButton, saveProduct));
 closeCreateProductModalButton.addEventListener('click', closeCreateModal);
 closeEditModalButton.addEventListener('click', closeEditModal);
 cancelEditProductButton.addEventListener('click', closeEditModal);
@@ -293,5 +306,5 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && editModal.style.display !== 'none') closeEditModal();
 });
 
-await loadCategories();
-await loadProducts();
+await Promise.allSettled([loadCategories(), loadProducts(1)]);
+await loadStats();

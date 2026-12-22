@@ -1,16 +1,39 @@
-import { API_BASE, API_ORIGIN } from './config.js?v=2026051301';
+import { API_BASE, API_ORIGIN } from './config.js?v=2026122201';
 
 function getErrorMessage(response, data, fallback = '请求失败') {
   return data?.error?.message || data?.message || `${fallback}: ${response.status}`;
 }
 
-export async function apiRequest(path, options = {}, fallback = '请求失败') {
-  const response = await fetch(`${API_BASE}${path}`, { cache: 'no-store', ...options });
-  const data = await response.json();
-  if (!response.ok || data.success === false) {
-    throw new Error(getErrorMessage(response, data, fallback));
+const REQUEST_TIMEOUT_MS = 30000;
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: options.signal || controller.signal });
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('请求超时，请检查网络后重试');
+    throw new Error('无法连接服务器，请确认服务已启动');
+  } finally {
+    clearTimeout(timer);
   }
-  return data;
+}
+
+async function parseJsonResponse(response, fallback) {
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { /* 非 JSON 响应按状态码报错 */ }
+  }
+  if (!response.ok || data?.success === false) {
+    throw new Error(data ? getErrorMessage(response, data, fallback) : `${fallback}: ${response.status}`);
+  }
+  return data ?? { success: true };
+}
+
+export async function apiRequest(path, options = {}, fallback = '请求失败') {
+  const response = await fetchWithTimeout(`${API_BASE}${path}`, { cache: 'no-store', ...options });
+  return parseJsonResponse(response, fallback);
 }
 
 export async function apiGet(path, fallback = '请求失败') {
@@ -34,35 +57,64 @@ export async function apiPut(path, body, fallback = '请求失败') {
 }
 
 export async function apiDelete(path, fallback = '请求失败') {
-  const response = await fetch(`${API_BASE}${path}`, { method: 'DELETE' });
+  const response = await fetchWithTimeout(`${API_BASE}${path}`, { method: 'DELETE' });
   if (response.status === 204) {
     return { success: true };
   }
-  const data = await response.json();
-  if (!response.ok || data.success === false) {
-    throw new Error(getErrorMessage(response, data, fallback));
-  }
-  return data;
+  return parseJsonResponse(response, fallback);
 }
 
 export async function fetchJsonByUrl(url, fallback = '请求失败', options = {}) {
-  const response = await fetch(url, options);
-  const data = await response.json();
-  if (!response.ok || data.success === false) {
-    throw new Error(getErrorMessage(response, data, fallback));
+  const response = await fetchWithTimeout(url, options);
+  return parseJsonResponse(response, fallback);
+}
+
+export function debounce(fn, delay = 300) {
+  let timer = null;
+  return function debounced(...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), delay);
+  };
+}
+
+// localStorage 在隐私模式/配额满时会抛错，统一降级为内存存储，避免整页脚本瘫痪
+const memoryStorage = new Map();
+export const safeStorage = {
+  getItem(key) {
+    try { return window.localStorage.getItem(key); }
+    catch { return memoryStorage.has(key) ? memoryStorage.get(key) : null; }
+  },
+  setItem(key, value) {
+    try { window.localStorage.setItem(key, value); }
+    catch { memoryStorage.set(key, String(value)); }
+  },
+  removeItem(key) {
+    try { window.localStorage.removeItem(key); }
+    catch { memoryStorage.delete(key); }
   }
-  return data;
+};
+
+// 提交防双击：执行期间禁用按钮，结束后恢复
+export async function withButtonBusy(button, fn) {
+  if (button?.disabled) return undefined;
+  if (button) button.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 export { API_ORIGIN };
 
+const currencyFormatter = new Intl.NumberFormat('zh-CN', {
+  style: 'currency',
+  currency: 'CNY',
+  minimumFractionDigits: 2
+});
+
 export function formatCurrency(value) {
-  const number = Number(value || 0);
-  return new Intl.NumberFormat('zh-CN', {
-    style: 'currency',
-    currency: 'CNY',
-    minimumFractionDigits: 2
-  }).format(number);
+  return currencyFormatter.format(Number(value || 0));
 }
 
 export function escapeHtml(value) {
@@ -106,11 +158,11 @@ export function buildMainNav(current = '') {
     `<span class="nav-icon" aria-hidden="true">${icon}</span><span>${label}</span>`;
 
   const primaryHtml = primaryLinks.map(([href, label, icon, active]) =>
-    `<li><a href="${href}" class="nav-link${active ? ' active' : ''}">${renderNavLabel(icon, label)}</a></li>`
+    `<li><a href="${href}" class="nav-link${active ? ' active' : ''}"${active ? ' aria-current="page"' : ''}>${renderNavLabel(icon, label)}</a></li>`
   ).join('');
 
   const toolHtml = toolLinks.map(([href, label, icon, active]) =>
-    `<li><a href="${href}" class="nav-link${active ? ' active' : ''}">${renderNavLabel(icon, label)}</a></li>`
+    `<li><a href="${href}" class="nav-link${active ? ' active' : ''}"${active ? ' aria-current="page"' : ''}>${renderNavLabel(icon, label)}</a></li>`
   ).join('');
 
   return `
@@ -118,7 +170,7 @@ export function buildMainNav(current = '') {
       <ul class="nav-list">
         ${primaryHtml}
         <li class="dropdown">
-          <a href="javascript:void(0)" class="nav-link dropdown-toggle">${renderNavLabel('⋯', '辅助工具')}</a>
+          <button type="button" class="nav-link dropdown-toggle" aria-haspopup="true" aria-expanded="false">${renderNavLabel('⋯', '辅助工具')}</button>
           <ul class="dropdown-menu">
             ${toolHtml}
           </ul>
@@ -127,3 +179,41 @@ export function buildMainNav(current = '') {
     </div>
   `;
 }
+
+// 通用分页条：上一页 / 页码信息 / 下一页
+export function renderPagination(el, pagination, onPage) {
+  if (!el) return;
+  const page = Number(pagination?.page || 1);
+  const totalPages = Math.max(1, Number(pagination?.total_pages || 1));
+  const total = Number(pagination?.total || 0);
+  el.innerHTML = totalPages <= 1 ? '' : `
+    <button type="button" class="btn btn-secondary btn-sm" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+    <span class="pagination-info">第 ${page} / ${totalPages} 页 · 共 ${total} 条</span>
+    <button type="button" class="btn btn-secondary btn-sm" data-page="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>下一页</button>`;
+  el.querySelectorAll('button[data-page]').forEach(btn => {
+    btn.addEventListener('click', () => onPage(Number(btn.dataset.page)));
+  });
+}
+
+// 辅助工具下拉：点击/键盘可开合（hover 之外补齐触屏与键盘）
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('.dropdown-toggle');
+  document.querySelectorAll('.dropdown.open').forEach(drop => {
+    if (!toggle || drop !== toggle.closest('.dropdown')) {
+      drop.classList.remove('open');
+      drop.querySelector('.dropdown-toggle')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+  if (toggle) {
+    const drop = toggle.closest('.dropdown');
+    const open = drop.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  document.querySelectorAll('.dropdown.open').forEach(drop => {
+    drop.classList.remove('open');
+    drop.querySelector('.dropdown-toggle')?.setAttribute('aria-expanded', 'false');
+  });
+});

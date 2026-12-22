@@ -35,7 +35,9 @@ def get_dashboard():
                     'total_inventory_value': float(stats.get('total_inventory_value', 0)),
                     'today_incoming': stats.get('today_incoming', 0),
                     'today_outgoing': stats.get('today_outgoing', 0),
-                    'low_stock_count': stats.get('low_stock_count', 0)
+                    'low_stock_count': stats.get('low_stock_count', 0),
+                    'zero_stock_count': stats.get('zero_stock_count', 0),
+                    'low_stock_only_count': stats.get('low_stock_only_count', 0)
                 }
             },
             message='获取仪表板数据成功'

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BOM 管理 - 库存管理系统</title>
-  <link rel="stylesheet" href="/static/assets/css/styles.css?v=2026062304" />
+  <link rel="stylesheet" href="/static/assets/css/bundle.css?v=2026122201" />
 </head>
 <body class="bom-page-body">
   <header class="site-header">
@@ -13,7 +13,7 @@
         <h1>BOM管理</h1>
         <p>产品 BOM、物料构成与成本结构管理</p>
       </div>
-      <div class="status" id="page-status">准备加载...</div>
+      <div class="status" id="page-status" aria-live="polite">准备加载...</div>
     </div>
   </header>
   <nav class="main-nav" id="main-nav"></nav>
@@ -21,8 +21,8 @@
     <section class="section products-toolbar-card bom-toolbar-card">
       <div class="products-toolbar products-toolbar-image-style bom-toolbar-image-style">
         <div class="products-toolbar-actions bom-toolbar-actions">
-          <button id="add-bom-button" class="btn btn-primary products-action-btn">➕ 添加BOM</button>
-          <button id="bom-report-button" class="btn btn-secondary products-action-btn">📊 BOM报表</button>
+          <button type="button" id="add-bom-button" class="btn btn-primary products-action-btn">➕ 添加BOM</button>
+          <button type="button" id="bom-report-button" class="btn btn-secondary products-action-btn">📊 BOM报表</button>
         </div>
         <div class="products-toolbar-search-wrap">
           <input class="input products-search-input image-style" id="search-input" type="search" placeholder="搜索产品名称或SKU..." />
@@ -33,7 +33,7 @@
           </select>
         </div>
       </div>
-      <p class="message" id="page-message"></p>
+      <p class="message" id="page-message" aria-live="polite"></p>
     </section>
 
     <section class="section bom-list-card">
@@ -44,11 +44,11 @@
       <div class="table-container"><table class="data-table bom-table"><thead><tr><th>SKU</th><th>产品名称</th><th>分类</th><th>物料构成</th><th>物料成本</th><th>状态</th><th>最后更新</th><th>操作</th></tr></thead><tbody id="bom-body"></tbody></table></div>
     </section>
 
-    <div class="modal-overlay fullscreen" id="add-bom-modal" style="display:none;">
+    <div class="modal-overlay fullscreen" id="add-bom-modal" style="display:none;" role="dialog" aria-modal="true">
       <div class="modal-content add-bom-modal-content" style="width:100vw; height:100vh; max-width:none; max-height:none; border-radius:0; overflow:hidden; ">
         <div class="modal-header add-bom-modal-header">
           <h3>添加BOM</h3>
-          <button id="close-add-bom-modal" class="modal-close" aria-label="关闭">×</button>
+          <button type="button" id="close-add-bom-modal" class="modal-close" aria-label="关闭">×</button>
         </div>
         <div class="modal-body add-bom-modal-body">
           <div class="add-bom-grid">
@@ -148,7 +148,7 @@
       </div>
     </div>
 
-    <div class="modal-overlay fullscreen" id="detail-section" style="display:none;">
+    <div class="modal-overlay fullscreen" id="detail-section" style="display:none;" role="dialog" aria-modal="true">
       <div class="modal-content" style="width:100vw; height:100vh; max-width:none; max-height:none; border-radius:0; overflow:hidden; ">
         <div class="modal-header">
           <div>
@@ -157,7 +157,7 @@
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <button id="print-selected-bom-button" type="button" class="btn btn-secondary btn-sm" title="打印选中的物料" style="display:none;">🖨️ 打印选中</button>
-            <button id="close-detail-button" class="modal-close" aria-label="关闭">×</button>
+            <button type="button" id="close-detail-button" class="modal-close" aria-label="关闭">×</button>
           </div>
         </div>
         <div class="modal-body">
@@ -170,14 +170,14 @@
             </div>
             <input class="input" id="quantity-input" type="number" min="0.001" step="0.001" placeholder="单位用量" />
             <input class="input" id="unit-input" type="text" placeholder="单位，如 个 / g / ml" />
-            <button id="add-item-button" class="btn btn-primary">新增 BOM 项</button>
+            <button type="button" id="add-item-button" class="btn btn-primary">新增 BOM 项</button>
           </div>
           <div id="detail-body" class="bom-detail-groups"></div>
         </div>
       </div>
     </div>
   </main>
-  <footer class="page-footer"><div class="footer-content"><p>&copy; 2025 库存管理系统. 保留所有权利.</p><div class="footer-links"><a href="javascript:void(0)">隐私政策</a><a href="javascript:void(0)">使用条款</a><a href="javascript:void(0)">联系我们</a></div></div></footer>
-  <script type="module" src="/static/assets/js/bom.js?v=202605211950"></script>
+  <footer class="page-footer"><div class="footer-content"><p>&copy; 库存管理系统</p></div></footer>
+  <script type="module" src="/static/assets/js/bom.js?v=2026122201"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('inventory');
 
@@ -18,6 +18,9 @@ const cancelCheckButton = document.getElementById('cancel-check-button');
 
 let products = [];
 let selectedIds = new Set();
+let currentPage = 1;
+let loadSeq = 0;
+const PAGE_SIZE = 20;
 
 const inventoryCheckBackdrop = document.createElement('div');
 inventoryCheckBackdrop.className = 'inventory-check-backdrop';
@@ -102,17 +105,29 @@ async function loadStats() {
   document.getElementById('stat-today-outgoing').textContent = summary.today_outgoing ?? 0;
 }
 
-async function loadProducts() {
+async function loadProducts(page = currentPage) {
+  const seq = ++loadSeq;
+  currentPage = page;
   statusEl.textContent = '正在加载库存...';
-  const params = new URLSearchParams({ page: '1', per_page: '100' });
+  const params = new URLSearchParams({ page: String(page), per_page: String(PAGE_SIZE) });
   if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
   if (categorySelect.value) params.set('category_id', categorySelect.value);
 
-  const result = await apiGet(`/products?${params.toString()}`);
-  products = result.data || [];
-  renderInventoryTable(products);
-  statusEl.textContent = `已加载 ${products.length} 条库存记录`;
-  updateSelectedCount();
+  try {
+    const result = await apiGet(`/products?${params.toString()}`);
+    if (seq !== loadSeq) return;
+    products = result.data || [];
+    renderInventoryTable(products);
+    renderPagination(document.getElementById('pagination-bar'),
+      result.pagination || { page, total_pages: 1, total: products.length },
+      (p) => loadProducts(p));
+    statusEl.textContent = `已加载 ${products.length} 条库存记录`;
+    updateSelectedCount();
+  } catch (error) {
+    if (seq !== loadSeq) return;
+    statusEl.textContent = '加载失败';
+    setMessage(messageEl, error.message, 'error');
+  }
 }
 
 function buildCheckPanel() {
@@ -147,32 +162,51 @@ function buildCheckPanel() {
 }
 
 async function submitInventoryCheck() {
-  try {
-    const items = Array.from(checkBodyEl.querySelectorAll('tr')).map(row => {
-      const productId = Number(row.dataset.id);
-      const systemQty = Number(row.dataset.system);
-      const actualQty = Number(row.querySelector('.actual-input').value || 0);
-      return {
-        product_id: productId,
-        system_quantity: systemQty,
-        actual_quantity: actualQty,
-        difference: actualQty - systemQty
-      };
+  if (submitCheckButton.disabled) return;
+  const rows = Array.from(checkBodyEl.querySelectorAll('tr'));
+  const items = [];
+  for (const row of rows) {
+    const input = row.querySelector('.actual-input');
+    const raw = input.value.trim();
+    const actualQty = Number(raw);
+    if (raw === '' || !Number.isFinite(actualQty) || actualQty < 0) {
+      input.focus();
+      input.style.borderColor = '#dc2626';
+      setMessage(messageEl, '盘点实际库存不能为空、不能为负数，请修正标红行后再提交', 'error');
+      return;
+    }
+    input.style.borderColor = '';
+    const systemQty = Number(row.dataset.system);
+    items.push({
+      product_id: Number(row.dataset.id),
+      system_quantity: systemQty,
+      actual_quantity: actualQty,
+      difference: actualQty - systemQty
     });
+  }
 
+  submitCheckButton.disabled = true;
+  try {
     await apiPost('/inventory/check', { items }, '库存盘点失败');
-
-    setMessage(messageEl, '库存盘点提交成功', 'ok');
-    closeCheckModal();
-    await loadStats();
-    await loadProducts();
   } catch (error) {
     setMessage(messageEl, error.message, 'error');
+    return;
+  } finally {
+    submitCheckButton.disabled = false;
+  }
+
+  setMessage(messageEl, '库存盘点提交成功', 'ok');
+  closeCheckModal();
+  const refresh = await Promise.allSettled([loadStats(), loadProducts()]);
+  if (refresh.some(r => r.status === 'rejected')) {
+    setMessage(messageEl, '盘点已提交，但列表刷新失败，请手动刷新页面', 'error');
   }
 }
 
-searchButton.addEventListener('click', loadProducts);
-searchInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadProducts(); });
+searchButton.addEventListener('click', () => loadProducts(1));
+searchInput.addEventListener('input', debounce(() => loadProducts(1), 300));
+searchInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadProducts(1); });
+categorySelect.addEventListener('change', () => loadProducts(1));
 selectAllEl.addEventListener('change', (event) => {
   if (event.target.checked) products.forEach(item => selectedIds.add(Number(item.id)));
   else selectedIds.clear();
@@ -185,7 +219,7 @@ cancelCheckButton.addEventListener('click', closeCheckModal);
 inventoryCheckBackdrop.addEventListener('click', closeCheckModal);
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeCheckModal(); });
 
-await loadCategories();
-await loadStats();
-await loadProducts();
-setMessage(messageEl, '库存页面已就绪', 'ok');
+const initResults = await Promise.allSettled([loadCategories(), loadStats(), loadProducts(1)]);
+const initFailed = initResults.find(r => r.status === 'rejected');
+if (initFailed) setMessage(messageEl, `部分数据加载失败：${initFailed.reason.message}`, 'error');
+else setMessage(messageEl, '库存页面已就绪', 'ok');

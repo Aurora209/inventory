@@ -2,11 +2,13 @@
   font-family: 'LocalCalibri';
   src: url('/static/assets/fonts/calibri.ttf') format('truetype');
   font-weight: 400;
+  font-display: swap;
 }
 @font-face {
   font-family: 'LocalCalibri';
   src: url('/static/assets/fonts/calibrib.ttf') format('truetype');
   font-weight: 700;
+  font-display: swap;
 }
 :root {
   --label-font-family: 'LocalCalibri', Calibri, Arial, 'Microsoft YaHei', sans-serif;
@@ -109,14 +111,13 @@ table.input-table { width: 100%; min-width: 0; border-collapse: collapse; font-s
   .preview-toolbar { align-items: flex-start; }
 }
 @media print {
-  html, body { background: #fff; margin: 0 !important; padding: 0 !important; width: var(--label-page-width, 100mm) !important; min-width: 0 !important; height: auto !important; overflow: visible !important; }
-  body * { visibility: hidden; }
-  #labels, #labels * { visibility: visible; }
-  .no-label-print, .input-panel, .resizer, .preview-toolbar, header, nav, footer { display: none !important; }
+  html:has(body.labels-page), body.labels-page { background: #fff; margin: 0 !important; padding: 0 !important; width: var(--label-page-width, 100mm) !important; min-width: 0 !important; height: auto !important; overflow: visible !important; }
+  body.labels-page * { visibility: hidden; }
+  body.labels-page #labels, body.labels-page #labels * { visibility: visible; }
+  body.labels-page .no-label-print, body.labels-page .input-panel, body.labels-page .resizer, body.labels-page .preview-toolbar, body.labels-page header, body.labels-page nav, body.labels-page footer { display: none !important; }
   .label-app, .preview-panel { display: block !important; width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; border: 0 !important; box-shadow: none !important; background: transparent !important; }
   #labels { display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; width: auto !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
   @page label-page { size: 100mm 100mm; margin: 0; }
-  @page { size: 100mm 100mm; margin: 0; }
   .label-sheet[data-size="150x100"] {
     width: 150mm !important;
     height: 100mm !important;

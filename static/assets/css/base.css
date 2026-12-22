@@ -158,7 +158,9 @@ body {
   display: none;
 }
 
-.dropdown:hover .dropdown-menu {
+.dropdown:hover .dropdown-menu,
+.dropdown.open .dropdown-menu,
+.dropdown:focus-within .dropdown-menu {
   display: block;
 }
 
@@ -1143,3 +1145,11 @@ code {
   text-decoration: underline;
 }
 
+
+.pagination-bar { display: flex; align-items: center; gap: 12px; justify-content: flex-end; padding: 12px 4px; }
+.pagination-bar:empty { display: none; }
+.pagination-info { color: var(--color-text-muted, #64748b); font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

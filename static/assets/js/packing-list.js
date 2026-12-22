@@ -1,4 +1,4 @@
-import { apiGet, apiPut, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, apiPut, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('packing-list');
 
@@ -164,7 +164,9 @@ async function loadOrder(orderId) {
 }
 
 async function savePackingList() {
-  if (!selectedOrder) return;
+  if (!selectedOrder || saveButton.disabled) return;
+  saveButton.disabled = true;
+  try {
   collectFormValues();
   const items = selectedOrder.items.map(item => ({
     product_id: item.product_id,
@@ -178,6 +180,11 @@ async function savePackingList() {
   }));
   await apiPut(`/orders/${selectedOrder.id}`, { ...selectedOrder, items }, '保存装箱配置失败');
   setMessage(messageEl, '包装规格已保存', 'ok');
+  } catch (error) {
+    setMessage(messageEl, `保存失败：${error.message}`, 'error');
+  } finally {
+    saveButton.disabled = false;
+  }
 }
 
 document.getElementById('load-order-button').addEventListener('click', () => loadOrder(orderIdInput.value));

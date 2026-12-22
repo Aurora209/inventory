@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('audit');
 

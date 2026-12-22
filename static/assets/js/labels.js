@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026062214';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 
@@ -23,7 +23,7 @@ const labelPageSizes = {
   '150x100': { width: '150mm', height: '100mm' }
 };
 const queryLabelSize = new URLSearchParams(window.location.search).get('size');
-const savedLabelSize = localStorage.getItem('label-size');
+const savedLabelSize = safeStorage.getItem('label-size');
 let labelSize = labelPageSizes[queryLabelSize] ? queryLabelSize : (labelPageSizes[savedLabelSize] ? savedLabelSize : '100x100');
 const FIT_SAFETY_PX = 1;
 
@@ -52,12 +52,12 @@ function updatePrintPageSize() {
 
 function loadRows() {
   try {
-    const saved = localStorage.getItem('label-batch-rows');
+    const saved = safeStorage.getItem('label-batch-rows');
     if (saved) rows = JSON.parse(saved);
   } catch (_) {}
   if (!Array.isArray(rows) || rows.length === 0) rows = Array.from({ length: 10 }, () => defaultRow());
 }
-function saveRows() { localStorage.setItem('label-batch-rows', JSON.stringify(rows)); }
+function saveRows() { safeStorage.setItem('label-batch-rows', JSON.stringify(rows)); }
 function getPanelWidthBounds() {
   const appWidth = appLayout.getBoundingClientRect().width || window.innerWidth;
   const minLeft = 520;
@@ -71,13 +71,13 @@ function clampPanelWidth(px) {
   return Math.min(Math.max(minLeft, Number(px) || minLeft), maxLeft);
 }
 function loadPanelWidth() {
-  const savedWidth = parseFloat(localStorage.getItem('label-left-panel-width') || '760');
+  const savedWidth = parseFloat(safeStorage.getItem('label-left-panel-width') || '760');
   savePanelWidth(savedWidth);
 }
 function savePanelWidth(px) {
   const value = `${Math.round(clampPanelWidth(px))}px`;
   appLayout.style.setProperty('--left-panel-width', value);
-  localStorage.setItem('label-left-panel-width', value);
+  safeStorage.setItem('label-left-panel-width', value);
 }
 function syncPanelHeights() {
   if (window.matchMedia('(max-width: 1100px)').matches) {
@@ -89,7 +89,7 @@ function syncPanelHeights() {
 }
 function applySavedColumnWidths() {
   try {
-    const widths = JSON.parse(localStorage.getItem('label-table-column-widths') || '[]');
+    const widths = JSON.parse(safeStorage.getItem('label-table-column-widths') || '[]');
     if (!Array.isArray(widths)) return;
     widths.forEach((width, index) => {
       if (Number(width) > 20) inputTable.style.setProperty(`--label-col-${index}`, `${Math.round(Number(width))}px`);
@@ -122,7 +122,7 @@ function initColumnResizing() {
           const value = inputTable.style.getPropertyValue(`--label-col-${i}`).trim();
           return value.endsWith('px') ? parseFloat(value) : Math.round(header.getBoundingClientRect().width);
         });
-        localStorage.setItem('label-table-column-widths', JSON.stringify(widths));
+        safeStorage.setItem('label-table-column-widths', JSON.stringify(widths));
       };
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
@@ -263,7 +263,7 @@ function renderTable() {
     tr.querySelectorAll('input, textarea').forEach(input => {
       const key = input.dataset.key;
       input.value = key === 'sizeCm' ? (normalizeSizeCm(row[key]) || String(row[key] ?? '').replace(/\s*cm\s*$/i, '').trim()) : (row[key] ?? '');
-      input.addEventListener('input', e => { rows[index][key] = e.target.value; saveRows(); renderLabels(); });
+      input.addEventListener('input', debounce(e => { rows[index][key] = e.target.value; saveRows(); renderLabels(); }, 150));
       input.addEventListener('blur', e => { rows[index][key] = e.target.value; handleRowAutoConvert(rows[index], key); saveRows(); renderTable(); renderLabels(); });
     });
     tr.querySelector('.delete-row').addEventListener('click', () => {
@@ -402,7 +402,7 @@ function getQueryOrderId() { return new URLSearchParams(window.location.search).
 document.getElementById('addRowBtn').addEventListener('click', () => addRows(1));
 document.getElementById('add10Btn').addEventListener('click', () => addRows(10));
 document.getElementById('fillSampleBtn').addEventListener('click', fillSample);
-document.getElementById('clearBtn').addEventListener('click', () => { rows = Array.from({ length: 10 }, () => defaultRow()); saveRows(); renderTable(); renderLabels(); });
+document.getElementById('clearBtn').addEventListener('click', () => { if (!confirm('确认清空全部箱唛行？此操作不可恢复。')) return; rows = Array.from({ length: 10 }, () => defaultRow()); saveRows(); renderTable(); renderLabels(); });
 document.getElementById('applyBulkAllBtn').addEventListener('click', () => applyBulkValues(false));
 document.getElementById('applyBulkEmptyBtn').addEventListener('click', () => applyBulkValues(true));
 document.getElementById('generateCartonBtn').addEventListener('click', generateCartons);
@@ -425,7 +425,7 @@ function syncLabelSizeSelect() {
   if (sel) {
     sel.addEventListener('change', () => {
       labelSize = sel.value;
-      localStorage.setItem('label-size', labelSize);
+      safeStorage.setItem('label-size', labelSize);
       updatePrintPageSize();
       renderLabels();
     });

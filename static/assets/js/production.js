@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026062214';
-import { API_ORIGIN } from './config.js?v=2026051301';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122201';
+import { API_ORIGIN } from './config.js?v=2026122201';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -28,6 +28,7 @@ const newPlanQuantity = document.getElementById('new-plan-quantity');
 const newPlanDate = document.getElementById('new-plan-date');
 const newPlanNotes = document.getElementById('new-plan-notes');
 const createPlanButton = document.getElementById('create-plan-button');
+const createPlanMessageEl = document.getElementById('create-plan-message');
 const plansBodyEl = document.getElementById('plans-body');
 
 let allProducts = [];
@@ -465,7 +466,7 @@ async function calculateRequirements() {
     const quantity = Number(calculatorQuantityInput.value || 0);
     if (!productId || quantity <= 0) throw new Error('请选择产品并填写有效生产数量');
 
-    const data = await fetchJsonByUrl(`${API_ORIGIN}/api/bom?product_id=${productId}`, '获取 BOM 失败');
+    const data = await fetchJsonByUrl(`${API_ORIGIN}/api/bom?product_id=${productId}&expand=true`, '获取 BOM 失败');
 
     const items = (data?.data?.items || []).map(normalizeBomItem);
     lastCalculatedItems = items;
@@ -492,6 +493,23 @@ async function calculateRequirements() {
   }
 }
 
+function renderPlanActions(item) {
+  const id = Number(item.id);
+  if (item.status === 'completed') return '<span class="muted">已完成</span>';
+  if (item.status === 'cancelled') {
+    return `<button type="button" class="plan-action-btn" data-action="delete" data-id="${id}">删除</button>`;
+  }
+  const produced = Number(item.produced_quantity ?? 0);
+  const deleteBtn = produced > 0
+    ? `<button type="button" class="plan-action-btn" data-action="delete" data-id="${id}" disabled title="已生产 ${produced} 件，先把已生产数量调为 0 冲回库存后才能删除">删除</button>`
+    : `<button type="button" class="plan-action-btn" data-action="delete" data-id="${id}">删除</button>`;
+  return `
+    <button type="button" class="plan-action-btn" data-action="progress" data-id="${id}">更新进度</button>
+    <button type="button" class="plan-action-btn" data-action="complete" data-id="${id}">标记完成</button>
+    <button type="button" class="plan-action-btn" data-action="cancel" data-id="${id}">取消计划</button>
+    ${deleteBtn}`;
+}
+
 async function loadPlans() {
   try {
     statusEl.textContent = '正在加载生产计划...';
@@ -516,16 +534,12 @@ async function loadPlans() {
         <td>${escapeHtml(item.scheduled_date || '')}</td>
         <td>${statusText(item.status)}</td>
         <td>${escapeHtml(item.notes || '')}</td>
-        <td>
-          <button class="plan-action-btn" data-action="progress" data-id="${item.id}">更新进度</button>
-          <button class="plan-action-btn" data-action="complete" data-id="${item.id}">标记完成</button>
-          <button class="plan-action-btn" data-action="delete" data-id="${item.id}">删除</button>
-        </td>
+        <td>${renderPlanActions(item)}</td>
       </tr>
     `).join('') : '<tr><td colspan="9">暂无生产计划</td></tr>';
 
     document.querySelectorAll('.plan-action-btn').forEach(button => {
-      button.addEventListener('click', async () => {
+      button.addEventListener('click', () => withButtonBusy(button, async () => {
         const action = button.dataset.action;
         const id = Number(button.dataset.id);
         const current = plans.find(p => Number(p.id) === id);
@@ -533,19 +547,27 @@ async function loadPlans() {
           if (action === 'delete') {
             if (!confirm('确认删除该生产计划？')) return;
             await apiDelete(`/production/${id}`, '删除失败');
-          } else {
-            const produced = action === 'progress'
-              ? Number(prompt('请输入已生产数量', current?.produced_quantity ?? 0))
-              : Number(current?.quantity ?? 0);
-            const status = action === 'complete' ? 'completed' : 'in_progress';
-            await apiPut(`/production/${id}`, { produced_quantity: produced, status }, '更新失败');
+          } else if (action === 'progress') {
+            const raw = prompt('请输入已生产数量（增加将按 BOM 扣物料、成品入库；调减将冲回）', current?.produced_quantity ?? 0);
+            if (raw === null) return; // 点取消不做任何改动
+            const produced = Number(raw);
+            if (!Number.isFinite(produced) || produced < 0 || produced > Number(current?.quantity ?? 0)) {
+              throw new Error(`已生产数量须为 0 到计划量 ${current?.quantity ?? 0} 之间的数字`);
+            }
+            await apiPut(`/production/${id}`, { produced_quantity: produced, status: 'in_progress' }, '更新失败');
+          } else if (action === 'complete') {
+            if (!confirm('标记完成后将按计划量扣物料并成品入库，确认？')) return;
+            await apiPut(`/production/${id}`, { produced_quantity: Number(current?.quantity ?? 0), status: 'completed' }, '更新失败');
+          } else if (action === 'cancel') {
+            if (!confirm('确认取消该生产计划？已生产部分不会自动冲回。')) return;
+            await apiPut(`/production/${id}`, { status: 'cancelled' }, '取消失败');
           }
           await loadPlans();
           setMessage(pageMessageEl, '生产计划操作成功', 'ok');
         } catch (error) {
           setMessage(pageMessageEl, error.message, 'error');
         }
-      });
+      }));
     });
 
     statusEl.textContent = `已加载 ${plans.length} 条生产计划`;
@@ -557,6 +579,7 @@ async function loadPlans() {
 }
 
 async function createPlan() {
+  await withButtonBusy(createPlanButton, async () => {
   try {
     const productId = Number(newPlanProductSelect.value);
     const quantity = Number(newPlanQuantity.value || 0);
@@ -581,8 +604,9 @@ async function createPlan() {
     await loadPlans();
     setMessage(pageMessageEl, '生产计划创建成功', 'ok');
   } catch (error) {
-    setMessage(pageMessageEl, error.message, 'error');
+    setMessage(createPlanMessageEl || pageMessageEl, error.message, 'error');
   }
+  });
 }
 
 calculatorProductSelect?.addEventListener('change', async () => {
@@ -617,6 +641,7 @@ calculatorQuantityInput?.addEventListener('change', async () => {
   }
 });
 loadPlansButton?.addEventListener('click', loadPlans);
+planStatusSelect?.addEventListener('change', loadPlans);
 // 新建生产计划弹窗：选择产品后自动填充物料需求预览
 let planMaterialPreview = null;
 
@@ -650,5 +675,7 @@ createPlanModal?.addEventListener('click', event => {
 });
 
 renderCalculatorPlaceholder();
-await loadProducts();
-await loadPlans();
+const initResults = await Promise.allSettled([loadProducts(), loadPlans()]);
+if (initResults[0].status === 'rejected') {
+  setMessage(pageMessageEl, `产品列表加载失败：${initResults[0].reason.message}`, 'error');
+}
