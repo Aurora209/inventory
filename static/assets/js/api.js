@@ -98,7 +98,8 @@ export function buildMainNav(current = '') {
     ['/pages/categories.html', '产品分类', '▦', current === 'categories'],
     ['/pages/reports.html', '报表中心', '▤', current === 'reports'],
     ['/pages/packing-list.html', '装箱单', '▣', current === 'packing-list'],
-    ['/pages/labels.html', '箱唛标签', '⌑', current === 'labels']
+    ['/pages/labels.html', '箱唛标签', '⌑', current === 'labels'],
+    ['/pages/audit.html', '审计日志', '☰', current === 'audit']
   ];
 
   const renderNavLabel = (icon, label) =>

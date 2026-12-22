@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>审计日志 - 库存管理系统</title><link rel="stylesheet" href="/static/assets/css/styles.css?v=2026062304" /></head>
+<body>
+  <header class="site-header"><div class="header-content"><div><h1>审计日志</h1><p>API 访问记录与事件查询</p></div><div class="status" id="page-status">准备加载...</div></div></header>
+  <nav class="main-nav" id="main-nav"></nav>
+  <main class="layout main-content audit-page">
+    <section class="section">
+      <div class="section-header">
+        <h3>API 访问记录</h3>
+        <div class="filters compact">
+          <input class="input" id="audit-start-date" type="date" title="起始日期" />
+          <input class="input" id="audit-end-date" type="date" title="结束日期" />
+          <select id="audit-per-page" class="input">
+            <option value="50">50条</option>
+            <option value="100" selected>100条</option>
+            <option value="200">200条</option>
+            <option value="500">500条</option>
+          </select>
+          <button id="audit-refresh" class="btn btn-primary">查询</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="audit-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>方法</th>
+              <th>路径</th>
+              <th>状态码</th>
+              <th>来源 IP</th>
+              <th>User-Agent</th>
+            </tr>
+          </thead>
+          <tbody id="audit-body"></tbody>
+        </table>
+      </div>
+      <div class="audit-pager">
+        <button id="audit-prev" class="btn btn-secondary">上一页</button>
+        <span id="audit-page-info">第 1 页</span>
+        <button id="audit-next" class="btn btn-secondary">下一页</button>
+      </div>
+      <p class="message" id="page-message"></p>
+    </section>
+  </main>
+  <footer class="page-footer"><div class="footer-content"><p>&copy; 2025 库存管理系统. 保留所有权利.</p><div class="footer-links"><a href="javascript:void(0)">隐私政策</a><a href="javascript:void(0)">使用条款</a><a href="javascript:void(0)">联系我们</a></div></div></footer>
+  <script type="module" src="/static/assets/js/audit.js?v=2026122201"></script>
+</body>
+</html>
