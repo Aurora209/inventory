@@ -57,6 +57,5 @@ dist/
 # Excel temporary files
 ~$*.xlsx
 
-# Test data files
-tests/test_*.py
+# Test caches（测试用例本身要入库，不要忽略 tests/test_*.py）
 tests/__pycache__/

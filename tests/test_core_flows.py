@@ -1,0 +1,253 @@
+"""核心业务流测试：订单库存联动、生产计划、MRP 报表、BOM 展开。
+
+conftest 使用 session 级 app 与独立临时数据库，测试间共享同一库，
+因此每个用例都用 uuid 生成唯一 SKU 隔离数据，报表断言按 SKU 过滤。
+"""
+import json
+import os
+import uuid
+
+import pytest
+
+
+def _sku(prefix):
+    return f"{prefix}-{uuid.uuid4().hex[:8]}"
+
+
+def _create_product(client, sku, name, quantity=0, price=0, unit='个'):
+    resp = client.post('/api/products', json={
+        'sku': sku, 'name': name, 'quantity': quantity, 'price': price, 'unit': unit,
+    })
+    assert resp.status_code == 201, resp.get_json()
+    return resp.get_json()['data']['id']
+
+
+def _quantity(client, product_id):
+    return client.get(f'/api/products/{product_id}').get_json()['data']['quantity']
+
+
+def _create_order(client, order_type, items, shipping_cost=0):
+    resp = client.post('/api/orders', json={
+        'order_type': order_type,
+        'customer_supplier': '测试往来方',
+        'order_date': '2026-12-22',
+        'shipping_cost': shipping_cost,
+        'items': items,
+    })
+    assert resp.status_code == 201, resp.get_json()
+    return resp.get_json()['data']['id']
+
+
+def _item(product_id, quantity, unit_price=10):
+    return {'product_id': product_id, 'description': '测试商品',
+            'quantity': quantity, 'unit_price': unit_price}
+
+
+def _add_bom(client, product_id, material_id, quantity, unit='个'):
+    resp = client.post('/api/bom', json={
+        'product_id': product_id, 'material_id': material_id,
+        'quantity_required': quantity, 'unit': unit,
+    })
+    assert resp.status_code in (200, 201), resp.get_json()
+
+
+def _finished_with_materials(client):
+    """成品 1 件 = 0.1 L 原料液（库存 ml）+ 1 个瓶子。"""
+    fin = _create_product(client, _sku('FIN'), '成品', quantity=0, price=0)
+    mat_ml_sku = _sku('MATML')
+    mat_ml = _create_product(client, mat_ml_sku, '原料液', quantity=1000, price=0.02, unit='ml')
+    mat_bottle_sku = _sku('MATB')
+    mat_bottle = _create_product(client, mat_bottle_sku, '瓶子', quantity=50, price=1)
+    _add_bom(client, fin, mat_ml, 0.1, unit='L')
+    _add_bom(client, fin, mat_bottle, 1)
+    return fin, mat_ml, mat_ml_sku, mat_bottle, mat_bottle_sku
+
+
+def test_health(client):
+    resp = client.get('/health')
+    assert resp.status_code == 200
+    assert resp.get_json()['status'] == 'healthy'
+
+
+def test_purchase_order_complete_inbound_weighted_price(client):
+    pid = _create_product(client, _sku('PUR'), '采购品', quantity=10, price=2)
+    # 采购 10 件 @4，运费 20 按金额分摊后入库单价 6，
+    # 移动加权价 = (10*2 + 10*6) / 20 = 4
+    order_id = _create_order(client, 'purchase', [_item(pid, 10, unit_price=4)],
+                             shipping_cost=20)
+    resp = client.post(f'/api/orders/{order_id}/complete')
+    assert resp.status_code == 200
+    product = client.get(f'/api/products/{pid}').get_json()['data']
+    assert product['quantity'] == 20
+    assert product['price'] == pytest.approx(4.0)
+
+
+def test_sales_order_oversell_rejected_and_rolled_back(client):
+    pid = _create_product(client, _sku('SAL'), '销售品', quantity=5, price=10)
+    # 同一产品两行 3+3=6 > 库存 5，合并校验后拒绝
+    order_id = _create_order(client, 'sales', [_item(pid, 3), _item(pid, 3)])
+    resp = client.post(f'/api/orders/{order_id}/complete')
+    assert resp.status_code == 400
+    assert '库存不足' in resp.get_json()['error']['message']
+    assert _quantity(client, pid) == 5
+    order = client.get(f'/api/orders/{order_id}').get_json()['data']
+    assert order['status'] == 'pending'
+
+    # 改为 5 件后可完成，库存归零
+    resp = client.put(f'/api/orders/{order_id}', json={'items': [_item(pid, 5)]})
+    assert resp.status_code == 200
+    resp = client.post(f'/api/orders/{order_id}/complete')
+    assert resp.status_code == 200
+    assert _quantity(client, pid) == 0
+
+    # 已完成订单改大到 6 件：回滚后库存 5 < 6，拒绝且保持原状
+    resp = client.put(f'/api/orders/{order_id}', json={'items': [_item(pid, 6)]})
+    assert resp.status_code == 400
+    assert _quantity(client, pid) == 0
+    order = client.get(f'/api/orders/{order_id}').get_json()['data']
+    assert order['status'] == 'completed'
+    assert order['items'][0]['quantity'] == 5
+
+
+def test_production_delta_moves_inventory(client):
+    fin, mat_ml, _, mat_bottle, _ = _finished_with_materials(client)
+    resp = client.post('/api/production', json={
+        'product_id': fin, 'quantity': 10, 'scheduled_date': '2026-12-23'})
+    assert resp.status_code == 201
+    plan_id = resp.get_json()['data']['id']
+
+    resp = client.put(f'/api/production/{plan_id}',
+                      json={'produced_quantity': 4, 'status': 'in_progress'})
+    assert resp.status_code == 200
+    assert (_quantity(client, mat_ml), _quantity(client, mat_bottle),
+            _quantity(client, fin)) == (600, 46, 4)
+
+    # 物料不足整次拒绝
+    resp = client.put(f'/api/production/{plan_id}',
+                      json={'quantity': 20, 'produced_quantity': 11, 'status': 'in_progress'})
+    assert resp.status_code == 400
+    assert '物料库存不足' in resp.get_json()['error']['message']
+    assert (_quantity(client, mat_ml), _quantity(client, mat_bottle),
+            _quantity(client, fin)) == (600, 46, 4)
+
+    # 进度调减冲回
+    resp = client.put(f'/api/production/{plan_id}',
+                      json={'produced_quantity': 1, 'status': 'in_progress'})
+    assert resp.status_code == 200
+    assert (_quantity(client, mat_ml), _quantity(client, mat_bottle),
+            _quantity(client, fin)) == (900, 49, 1)
+
+    # 已生产的计划不能直接删除
+    resp = client.delete(f'/api/production/{plan_id}')
+    assert resp.status_code == 400
+
+    # 直接标记完成视为全部生产完成（计划量仍为 10）
+    resp = client.put(f'/api/production/{plan_id}', json={'status': 'completed'})
+    assert resp.status_code == 200
+    assert resp.get_json()['data']['produced_quantity'] == 10
+    assert (_quantity(client, mat_ml), _quantity(client, mat_bottle),
+            _quantity(client, fin)) == (0, 40, 10)
+
+
+def test_material_requirements_follow_open_plans(client):
+    fin, _, mat_ml_sku, _, mat_bottle_sku = _finished_with_materials(client)
+
+    def rows_by_sku(path):
+        rows = client.get(path).get_json()['data']
+        return {row['物料SKU']: row for row in rows}
+
+    # 无未完成计划时，本用例的物料不应出现在报表里
+    assert mat_ml_sku not in rows_by_sku('/api/reports/material-requirements')
+
+    resp = client.post('/api/production', json={
+        'product_id': fin, 'quantity': 20, 'scheduled_date': '2026-12-23'})
+    plan_id = resp.get_json()['data']['id']
+
+    rows = rows_by_sku('/api/reports/material-requirements')
+    assert rows[mat_ml_sku]['总需求数量'] == 2000
+    assert rows[mat_ml_sku]['缺货数量'] == 1000
+    assert rows[mat_ml_sku]['单位'] == 'ml'
+    assert rows[mat_bottle_sku]['总需求数量'] == 20
+    assert rows[mat_bottle_sku]['缺货数量'] == 0
+
+    purchase = rows_by_sku('/api/reports/purchase-list')
+    assert mat_bottle_sku not in purchase
+    assert purchase[mat_ml_sku]['采购金额'] == pytest.approx(20.0)
+
+    # 取消计划后需求消失
+    resp = client.put(f'/api/production/{plan_id}', json={'status': 'cancelled'})
+    assert resp.status_code == 200
+    assert mat_ml_sku not in rows_by_sku('/api/reports/material-requirements')
+
+
+def test_bom_diamond_expansion(client):
+    # A 用 S×2 + B×1，B 用 S×3，S 用 M×10 => 每件 A 需 M 50
+    a = _create_product(client, _sku('DIA'), 'A')
+    b = _create_product(client, _sku('DIB'), 'B')
+    s = _create_product(client, _sku('DIS'), 'S')
+    m_sku = _sku('DIM')
+    m = _create_product(client, m_sku, 'M', quantity=1000, price=1)
+    _add_bom(client, a, s, 2)
+    _add_bom(client, a, b, 1)
+    _add_bom(client, b, s, 3)
+    _add_bom(client, s, m, 10)
+
+    from models.bom import BOM
+    items = BOM.get_by_product_with_components(a)
+    assert len(items) == 1
+    assert items[0]['material_sku'] == m_sku
+    assert items[0]['quantity_required'] == 50
+
+
+def test_audit_events_recorded(client):
+    client.get('/api/products')
+    resp = client.get('/api/audit/events?per_page=5')
+    assert resp.status_code == 200
+    data = resp.get_json()['data']
+    assert data['total'] >= 1
+    assert data['events'][0]['event_type'] == 'api_access'
+
+
+def test_exchange_rates_uses_cache(client, monkeypatch):
+    import routes.exchange_rates as exchange_rates
+
+    calls = {'count': 0}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            calls['count'] += 1
+            return json.dumps({
+                'result': 'success',
+                'time_last_update_unix': 0,
+                'time_last_update_utc': 'test',
+                'rates': {'EUR': 0.9},
+            }).encode('utf-8')
+
+    monkeypatch.setattr(exchange_rates, 'urlopen',
+                        lambda req, timeout=10: FakeResponse())
+    exchange_rates._rate_cache.clear()
+
+    resp = client.get('/api/exchange-rates/latest?base=USD&symbols=EUR')
+    assert resp.status_code == 200
+    assert resp.get_json()['data']['rates']['EUR'] == 0.9
+
+    resp = client.get('/api/exchange-rates/latest?base=USD&symbols=EUR')
+    assert resp.status_code == 200
+    assert resp.get_json()['data'].get('cached') is True
+    assert calls['count'] == 1
+
+
+def test_docker_compose_volumes_match_image_data_dir():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, 'docker-compose.yml'), encoding='utf-8') as f:
+        compose = f.read()
+    assert './data:/data' in compose
+    assert './logs:/logs' in compose
+    assert '/app/data' not in compose
+    assert 'INVENTORY_DATA_DIR=/data' in compose
