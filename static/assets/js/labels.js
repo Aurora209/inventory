@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122201';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 
@@ -462,7 +462,7 @@ panelResizer.addEventListener('mousedown', event => {
   const onUp = () => { panelResizer.classList.remove('dragging'); window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
 });
-window.addEventListener('resize', () => { loadPanelWidth(); scheduleLabelFit(); syncPanelHeights(); });
+window.addEventListener('resize', debounce(() => { loadPanelWidth(); scheduleLabelFit(); syncPanelHeights(); }, 150));
 window.addEventListener('beforeprint', () => {
   updatePrintPageSize();
 });

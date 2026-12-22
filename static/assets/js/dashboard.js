@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122201';
+import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('dashboard');
 
@@ -137,8 +137,7 @@ async function loadTransactions() {
 async function loadDashboard() {
   try {
     statusEl.textContent = '正在加载数据...';
-    await loadCategories();
-    await Promise.all([loadSummary(), loadAlerts(), loadTransactions()]);
+    await Promise.all([loadCategories(), loadSummary(), loadAlerts(), loadTransactions()]);
     statusEl.textContent = '加载完成';
     setMessage(messageEl, '仪表板数据已更新，预警和交易默认显示 5 条，可按需调整显示条数', 'ok');
   } catch (error) {

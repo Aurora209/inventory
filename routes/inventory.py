@@ -39,6 +39,8 @@ def inventory_check():
                         actual_quantity = float(actual_quantity)
                     except (TypeError, ValueError):
                         return APIResponse.error('实际库存数量必须为数字', code=400, error_code='VALIDATION_ERROR')
+                    if actual_quantity < 0:
+                        return APIResponse.error('实际库存数量不能为负数', code=400, error_code='VALIDATION_ERROR')
                     
                     # 更新产品库存：以后端当前库存为准，避免前端显示值过期导致盘点不生效或重复累加
                     product = conn.execute('SELECT id, quantity, price FROM products WHERE id = ?', (product_id,)).fetchone()

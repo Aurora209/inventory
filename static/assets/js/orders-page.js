@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122201';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122202';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -124,10 +124,19 @@ function getDetailLabels() {
       };
 }
 
+let cachedProductOptions = null;
 function productOptions(selectedId = null) {
-  return '<option value="">选择产品（可选）</option>' + products.map(product =>
-    `<option value="${product.id}" ${Number(selectedId) === Number(product.id) ? 'selected' : ''}>${escapeHtml(product.name || '')} (${escapeHtml(product.sku || '')})</option>`
-  ).join('');
+  if (!cachedProductOptions) {
+    cachedProductOptions = products.map(product =>
+      `<option value="${Number(product.id)}">${escapeHtml(product.name || '')} (${escapeHtml(product.sku || '')})</option>`
+    );
+  }
+  const head = '<option value="">选择产品（可选）</option>';
+  if (!selectedId) return head + cachedProductOptions.join('');
+  const sel = `value="${Number(selectedId)}"`;
+  return head + cachedProductOptions
+    .map(opt => opt.includes(sel) ? opt.replace(sel, `${sel} selected`) : opt)
+    .join('');
 }
 
 function getItemAmount(item) {
@@ -309,8 +318,9 @@ function addEditRow() {
 }
 
 async function loadProducts() {
-  const result = await apiGet('/products?page=1&per_page=100');
+  const result = await apiGet('/products/options');
   products = result.data || [];
+  cachedProductOptions = null;
   if (!createOrderItems.length) addCreateRow();
   else renderCreateRows();
 }

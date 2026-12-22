@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122201';
+import { apiGet, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('audit');
 
@@ -53,8 +53,11 @@ function renderEvents(events) {
   }).join('');
 }
 
+let loadSeq = 0;
 async function load() {
-  prevBtn.disabled = state.page <= 1;
+  const seq = ++loadSeq;
+  prevBtn.disabled = true;
+  nextBtn.disabled = true;
   statusEl.textContent = '加载中...';
   setMessage(messageEl, '');
 
@@ -67,15 +70,17 @@ async function load() {
   if (state.endDate) params.set('end_date', state.endDate);
 
   try {
-    const data = await apiGet(`/api/audit/events?${params.toString()}`);
-    const events = data.events || [];
-    const total = data.total || 0;
+    const result = await apiGet(`/audit/events?${params.toString()}`);
+    if (seq !== loadSeq) return;
+    const events = result.data?.events || [];
+    const total = result.data?.total || 0;
     renderEvents(events);
     const totalPages = Math.max(1, Math.ceil(total / state.perPage));
     pageInfoEl.textContent = `第 ${state.page} / ${totalPages} 页 · 共 ${total} 条`;
     nextBtn.disabled = state.page >= totalPages;
     statusEl.textContent = `共 ${total} 条记录`;
   } catch (err) {
+    if (seq !== loadSeq) return;
     statusEl.textContent = '加载失败';
     setMessage(messageEl, `加载审计日志失败：${err.message || err}`, 'error');
     console.error(err);

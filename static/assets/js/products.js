@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122201';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -286,9 +286,42 @@ searchInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') loadProducts(1);
 });
 categorySelect.addEventListener('change', () => loadProducts(1));
-exportProductsButton?.addEventListener('click', () => {
-  setMessage(messageEl, '导出功能稍后补充，当前可先使用筛选和编辑功能。', '');
-});
+exportProductsButton?.addEventListener('click', () => withButtonBusy(exportProductsButton, exportProductsCsv));
+
+async function exportProductsCsv() {
+  try {
+    const rows = [];
+    let page = 1;
+    for (;;) {
+      const params = new URLSearchParams({ page: String(page), per_page: '100' });
+      if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
+      if (categorySelect.value) params.set('category_id', categorySelect.value);
+      const result = await apiGet(`/products?${params.toString()}`);
+      rows.push(...(result.data || []));
+      if (!result.pagination?.has_next) break;
+      page += 1;
+    }
+    const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
+    const header = ['SKU', '产品名称', '分类', '库存', '单位', '单价', '库存价值', '最低库存'];
+    const lines = rows.map(item => {
+      const qty = Number(item.current_stock ?? item.quantity ?? 0);
+      const price = Number(item.unit_price ?? item.price ?? 0);
+      return [item.sku, item.name, getCategoryPath(item.category_id, item.category_name),
+        qty, item.unit, price, (qty * price).toFixed(2), item.min_stock ?? 0].map(cell).join(',');
+    });
+    const blob = new Blob(['\ufeff' + [header.map(cell).join(','), ...lines].join('\n')],
+      { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'products.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    setMessage(messageEl, `已导出 ${rows.length} 个产品`, 'ok');
+  } catch (error) {
+    setMessage(messageEl, `导出失败：${error.message}`, 'error');
+  }
+}
 openCreateProductModalButton.addEventListener('click', openCreateModal);
 createProductButton.addEventListener('click', () => withButtonBusy(createProductButton, createProduct));
 saveProductButton.addEventListener('click', () => withButtonBusy(saveProductButton, saveProduct));

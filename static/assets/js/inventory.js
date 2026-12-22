@@ -1,4 +1,4 @@
-import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122201';
+import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('inventory');
 
@@ -130,8 +130,19 @@ async function loadProducts(page = currentPage) {
   }
 }
 
-function buildCheckPanel() {
-  const selectedProducts = products.filter(item => selectedIds.has(Number(item.id)));
+async function buildCheckPanel() {
+  let selectedProducts = products.filter(item => selectedIds.has(Number(item.id)));
+  // 跨页/跨筛选勾选的产品不在当前页时补拉，避免勾了却不盘
+  if (selectedProducts.length < selectedIds.size) {
+    try {
+      const result = await apiGet('/products/options');
+      const byId = new Map((result.data || []).map(item => [Number(item.id), item]));
+      selectedProducts = [...selectedIds].map(id => byId.get(id)).filter(Boolean);
+    } catch (error) {
+      setMessage(messageEl, `加载已选产品失败：${error.message}`, 'error');
+      return;
+    }
+  }
   if (!selectedProducts.length) {
     setMessage(messageEl, '请先选择至少一个产品再盘点', 'error');
     return;

@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122201';
-import { API_ORIGIN } from './config.js?v=2026122201';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122202';
+import { API_ORIGIN } from './config.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -35,6 +35,7 @@ let allProducts = [];
 let calculatorProducts = [];
 let categoryPathMap = new Map();
 let lastCalculatedItems = [];
+let lastCalculatedSnapshot = null;
 
 function normalizeUnit(unit = '') {
   return String(unit || '').trim().toLowerCase();
@@ -53,8 +54,29 @@ function unitFactor(unit = '') {
   return factors[normalizeUnit(unit)];
 }
 
+function unitDimension(unit = '') {
+  const u = normalizeUnit(unit);
+  if (['kg', 'g', 'mg'].includes(u)) return 'mass';
+  if (['l', 'ml', 'm³', 'm3'].includes(u)) return 'volume';
+  return null;
+}
+
 function unitsCompatible(fromUnit = '', toUnit = '') {
-  return unitFactor(fromUnit) !== undefined && unitFactor(toUnit) !== undefined;
+  const dim = unitDimension(fromUnit);
+  return dim !== null && dim === unitDimension(toUnit);
+}
+
+// 同量纲才汇总数量；混合量纲返回 null，界面显示 —
+function sumSameDimension(items, quantity) {
+  const dims = new Set(items.map(item => unitDimension(item.unit) || `count:${normalizeUnit(item.unit)}`));
+  if (dims.size !== 1) return null;
+  const dim = [...dims][0];
+  const baseUnit = dim === 'mass' ? 'g' : dim === 'volume' ? 'ml' : (items[0]?.unit || '');
+  const total = items.reduce((sum, item) => {
+    const reqQty = Number(item.quantityRequired || 0) * quantity;
+    return sum + (unitDimension(item.unit) ? convertQuantity(reqQty, item.unit, baseUnit) : reqQty);
+  }, 0);
+  return { total, unit: baseUnit };
 }
 
 function convertQuantity(value, fromUnit = '', toUnit = '') {
@@ -235,16 +257,7 @@ function renderRequirementRow(item, quantity) {
 function renderRequirementGroup(label, items, quantity) {
   if (!items.length) return '';
   const subtotalCost = items.reduce((sum, item) => sum + Number(item.itemCost || 0) * quantity, 0);
-  const subtotalQty = items.reduce((sum, item) => {
-    const perUnit = Number(item.quantityRequired || 0);
-    const reqQty = perUnit * quantity;
-    const unit = String(item.unit || '').trim().toLowerCase();
-    if (unit === 'l') return sum + reqQty * 1000;
-    if (unit === 'ml') return sum + reqQty;
-    if (unit === 'kg') return sum + reqQty * 1000;
-    if (unit === 'g') return sum + reqQty;
-    return sum + reqQty;
-  }, 0);
+  const subtotal = sumSameDimension(items, quantity);
   return `
     <tr class="production-requirement-group-row">
       <td colspan="8">${escapeHtml(label)} <span>${items.length} 项</span></td>
@@ -253,7 +266,7 @@ function renderRequirementGroup(label, items, quantity) {
     <tr class="production-requirement-subtotal-row">
       <td colspan="6">${escapeHtml(label)}小计</td>
       <td>${formatCurrency(subtotalCost)}</td>
-      <td>${escapeHtml(formatMaterialAmount(subtotalQty, getDominantUnit(items)))}</td>
+      <td>${subtotal ? escapeHtml(formatMaterialAmount(subtotal.total, subtotal.unit)) : '—'}</td>
     </tr>
   `;
 }
@@ -283,23 +296,13 @@ function updateRequirementsSummary(items, quantity) {
   if (!items.length) {
     requirementsSummaryEl.style.display = 'none';
     requirementsTotalCostEl.textContent = formatCurrency(0);
-    requirementsTotalQuantityEl.textContent = '0 ml';
+    requirementsTotalQuantityEl.textContent = '0 项';
     return;
   }
 
   const totalCost = items.reduce((sum, item) => sum + Number(item.itemCost ?? item.item_cost ?? 0) * quantity, 0);
-  const totalVolumeMl = items.reduce((sum, item) => {
-    const requiredQty = Number(item.quantityRequired ?? item.quantity_required ?? 0) * quantity;
-    const unit = String(item.unit || '').trim().toLowerCase();
-
-    if (unit === 'l') return sum + requiredQty * 1000;
-    if (unit === 'ml') return sum + requiredQty;
-    if (unit === 'g' || unit === 'kg') return sum + (unit === 'kg' ? requiredQty * 1000 : requiredQty);
-    return sum + requiredQty;
-  }, 0);
-
   requirementsTotalCostEl.textContent = formatCurrency(totalCost);
-  requirementsTotalQuantityEl.textContent = formatMaterialAmount(totalVolumeMl, 'ml');
+  requirementsTotalQuantityEl.textContent = `${items.length} 项`;
   requirementsSummaryEl.style.display = 'flex';
 }
 
@@ -309,8 +312,8 @@ function printRequirements() {
     return;
   }
 
-  const productName = selectedProductName();
-  const quantity = calculatorQuantityInput.value || '0';
+  const productName = lastCalculatedSnapshot?.productName || selectedProductName();
+  const quantity = lastCalculatedSnapshot?.quantity ?? (calculatorQuantityInput.value || '0');
   
   // 获取勾选的打印分组
   const printRaw = document.getElementById('print-filter-raw')?.checked ?? true;
@@ -335,16 +338,7 @@ function printRequirements() {
 
   // 按选中分组重新计算汇总
   const filteredTotalCost = filteredItems.reduce((sum, item) => sum + Number(item.itemCost || 0) * Number(quantity), 0);
-  const filteredTotalQty = filteredItems.reduce((sum, item) => {
-    const perUnit = Number(item.quantityRequired || 0);
-    const reqQty = perUnit * Number(quantity);
-    const unit = String(item.unit || '').trim().toLowerCase();
-    if (unit === 'l') return sum + reqQty * 1000;
-    if (unit === 'ml') return sum + reqQty;
-    if (unit === 'kg') return sum + reqQty * 1000;
-    if (unit === 'g') return sum + reqQty;
-    return sum + reqQty;
-  }, 0);
+  const filteredSubtotal = sumSameDimension(filteredItems, Number(quantity));
 
   const printWindow = window.open('', '_blank', 'width=1100,height=760');
   if (!printWindow) {
@@ -389,14 +383,15 @@ function printRequirements() {
       </table>
       <div style="margin-top: 18px; display: flex; gap: 24px; justify-content: flex-end; font-size: 15px;">
         <p><strong>总成本：</strong>${formatCurrency(filteredTotalCost)}</p>
-        <p><strong>需求总数量：</strong>${escapeHtml(formatMaterialAmount(filteredTotalQty, 'ml'))}</p>
+        <p><strong>物料项数：</strong>${filteredItems.length} 项</p>
       </div>
     </body>
     </html>
   `);
   printWindow.document.close();
   printWindow.focus();
-  printWindow.print();
+  printWindow.onload = () => printWindow.print();
+  setTimeout(() => { try { printWindow.print(); } catch { /* 已打印或已关闭 */ } }, 600);
 }
 
 function openCreatePlanModal() {
@@ -446,7 +441,7 @@ function renderProductOptions() {
 
 async function loadProducts() {
   const [productsResult, bomResult, categoriesResult] = await Promise.all([
-    apiGet('/products?page=1&per_page=100'),
+    apiGet('/products/options'),
     apiGet('/bom'),
     apiGet('/products/categories')
   ]);
@@ -470,6 +465,7 @@ async function calculateRequirements() {
 
     const items = (data?.data?.items || []).map(normalizeBomItem);
     lastCalculatedItems = items;
+    lastCalculatedSnapshot = { productName: selectedProductName(), quantity };
     requirementsBodyEl.innerHTML = renderRequirementRows(items, quantity);
 
     updateRequirementsSummary(items, quantity);

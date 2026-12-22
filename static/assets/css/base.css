@@ -1153,3 +1153,7 @@ code {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+.alert-red { color: #dc2626; font-weight: 700; }
+.alert-amber { color: #d97706; font-weight: 700; }
+.audit-pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; padding: 12px 4px; }

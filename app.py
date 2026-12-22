@@ -158,6 +158,11 @@ def create_app(config_name=None):
     def _static_cache_and_gzip(response):
         if request.path.startswith('/static/') and request.args.get('v'):
             response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        elif response.mimetype == 'text/html':
+            response.headers['Cache-Control'] = 'no-cache'
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        response.headers.setdefault('Referrer-Policy', 'same-origin')
         if (response.status_code == 200
                 and 'gzip' in (request.headers.get('Accept-Encoding') or '')
                 and not response.headers.get('Content-Encoding')

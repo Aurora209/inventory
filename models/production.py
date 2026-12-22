@@ -283,6 +283,11 @@ class ProductionPlan(BaseModel):
             )
         if product_id is not None and int(product_id) != int(existing['product_id']) and old_produced > 0:
             raise ValueError('该计划已有已生产数量并已联动库存，不能更换产品；请先把已生产数量调为 0')
+        # 状态机兜底：已完成/已取消计划不能再改进度或复活（仅允许改备注/日期）
+        if existing.get('status') in ('completed', 'cancelled'):
+            if new_produced != old_produced or (status is not None and status != existing.get('status')):
+                label = '已完成' if existing.get('status') == 'completed' else '已取消'
+                raise ValueError(f'{label}的生产计划不能再修改进度或状态')
 
         delta = new_produced - old_produced
         # BOM 展开走只读查询，先在写事务外算好需求

@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122201';
-import { API_ORIGIN } from './config.js?v=2026122201';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122202';
+import { API_ORIGIN } from './config.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -341,7 +341,7 @@ function renderBomList(items) {
 
 async function loadBaseData() {
   const [productsResult, categoriesResult] = await Promise.all([
-    apiGet('/products?page=1&per_page=100'),
+    apiGet('/products/options'),
     apiGet('/products/categories')
   ]);
   allProducts = productsResult.data || [];

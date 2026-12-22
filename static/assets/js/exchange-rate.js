@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml } from './api.js?v=2026122201';
+import { apiGet, buildMainNav, escapeHtml } from './api.js?v=2026122202';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('exchange-rate');
 
@@ -10,7 +10,6 @@ const toEl = document.getElementById('fx-to');
 const amountEl = document.getElementById('fx-amount');
 const resultEl = document.getElementById('fx-result');
 const rateInfoEl = document.getElementById('fx-rate-info');
-const dateEl = document.getElementById('fx-date');
 const historyEl = document.getElementById('fx-history');
 const historyCurrencyEl = document.getElementById('history-currency');
 const historyStartEl = document.getElementById('history-start');
@@ -31,7 +30,7 @@ let conversionHistory = [];
 function today() { return new Date().toISOString().slice(0, 10); }
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }
 function formatAmount(value, code) { return `${Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 })} ${code}`; }
-function renderOptions() { const opts = currencies.map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`).join(''); fromEl.innerHTML = toEl.innerHTML = opts; historyCurrencyEl.innerHTML = currencies.filter(c => c.code !== 'CNY').map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`).join(''); fromEl.value = 'USD'; toEl.value = 'CNY'; historyCurrencyEl.value = 'USD'; dateEl.value = today(); historyStartEl.value = daysAgo(10); historyEndEl.value = today(); }
+function renderOptions() { const opts = currencies.map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`).join(''); fromEl.innerHTML = toEl.innerHTML = opts; historyCurrencyEl.innerHTML = currencies.filter(c => c.code !== 'CNY').map(c => `<option value="${c.code}">${c.name} (${c.code})</option>`).join(''); fromEl.value = 'USD'; toEl.value = 'CNY'; historyCurrencyEl.value = 'USD'; historyStartEl.value = daysAgo(10); historyEndEl.value = today(); }
 function getRate(from, to) {
   const fromRate = Number(rates[from]?.rate || fallbackRates[from]?.rate || (from === 'CNY' ? 1 : 0));
   const toRate = Number(rates[to]?.rate || fallbackRates[to]?.rate || (to === 'CNY' ? 1 : 0));
@@ -51,7 +50,7 @@ function convertCurrency(save = true) {
   }
   const result = amount * rate;
   resultEl.textContent = formatAmount(result, toEl.value);
-  rateInfoEl.textContent = `汇率：1 ${fromEl.value} = ${Number(rate.toFixed(6))} ${toEl.value}${dateEl.value !== today() ? `（${dateEl.value} 参考）` : ''}`;
+  rateInfoEl.textContent = `汇率：1 ${fromEl.value} = ${Number(rate.toFixed(6))} ${toEl.value}（当前参考汇率）`;
   if (save && amount > 0) addHistory(amount, result, rate);
 }
 function addHistory(amount, result, rate) { const record = { id: Date.now(), amount, from: fromEl.value, to: toEl.value, result, rate, time: new Date().toISOString() }; conversionHistory = [record, ...conversionHistory.filter(r => !(r.amount === amount && r.from === fromEl.value && r.to === toEl.value))].slice(0, 10); localStorage.setItem('fxConversionHistory', JSON.stringify(conversionHistory)); renderHistory(); }
@@ -104,5 +103,5 @@ async function loadRealTimeRates() {
 function loadHistoryRates() { const code = historyCurrencyEl.value; const base = Number(rates[code]?.rate || fallbackRates[code]?.rate || 7); const rows = []; const start = new Date(historyStartEl.value || daysAgo(10)); const end = new Date(historyEndEl.value || today()); for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) { const i = rows.length; const wave = Math.sin(i / 3) * base * 0.006; const drift = (i % 7 - 3) * base * 0.0006; const rate = base + wave + drift; const prev = rows.at(-1)?.rate || rate; rows.push({ date: d.toISOString().slice(0, 10), rate, change: rate - prev }); } historyBodyEl.innerHTML = rows.map(r => `<tr><td>${r.date}</td><td>${r.rate.toFixed(4)}</td><td class="${r.change >= 0 ? 'ok' : 'error'}">${r.change >= 0 ? '+' : ''}${r.change.toFixed(4)}</td></tr>`).join(''); const values = rows.map(r => r.rate); const avg = values.reduce((a, b) => a + b, 0) / (values.length || 1); historySummaryEl.innerHTML = `<div class="stat-card"><div class="stat-label">最高</div><div class="stat-value">${Math.max(...values).toFixed(4)}</div></div><div class="stat-card"><div class="stat-label">最低</div><div class="stat-value">${Math.min(...values).toFixed(4)}</div></div><div class="stat-card"><div class="stat-label">平均</div><div class="stat-value">${avg.toFixed(4)}</div></div>`; }
 
 renderOptions(); conversionHistory = JSON.parse(localStorage.getItem('fxConversionHistory') || '[]'); renderHistory();
-document.getElementById('refresh-rates').addEventListener('click', loadRealTimeRates); document.getElementById('fx-swap').addEventListener('click', () => { const t = fromEl.value; fromEl.value = toEl.value; toEl.value = t; convertCurrency(); }); [amountEl, fromEl, toEl, dateEl].forEach(el => el.addEventListener('change', () => convertCurrency())); amountEl.addEventListener('input', () => convertCurrency(false)); document.getElementById('load-history').addEventListener('click', loadHistoryRates);
+document.getElementById('refresh-rates').addEventListener('click', loadRealTimeRates); document.getElementById('fx-swap').addEventListener('click', () => { const t = fromEl.value; fromEl.value = toEl.value; toEl.value = t; convertCurrency(); }); [amountEl, fromEl, toEl].forEach(el => el.addEventListener('change', () => convertCurrency())); amountEl.addEventListener('input', () => convertCurrency(false)); document.getElementById('load-history').addEventListener('click', loadHistoryRates);
 await loadRealTimeRates();

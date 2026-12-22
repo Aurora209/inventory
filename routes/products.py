@@ -50,6 +50,19 @@ def parse_conversion_rate(value):
         return None, APIResponse.error("转换率必须大于0", code=400, error_code='VALIDATION_ERROR')
     return rate, None
 
+@products_bp.route('/products/options', methods=['GET'])
+@handle_api_errors
+def get_product_options():
+    """下拉选择用轻量产品列表：全量返回精简字段，避免 per_page=100 静默截断。"""
+    with get_db_connection() as conn:
+        rows = conn.execute(
+            '''SELECT id, sku, name, unit, price, quantity, min_stock,
+                      product_type, category_id
+               FROM products ORDER BY sku, name'''
+        ).fetchall()
+    return APIResponse.success(data=serialize_rows(rows), message='获取产品选项成功')
+
+
 @products_bp.route('/products', methods=['GET'])
 @handle_api_errors
 def get_products():

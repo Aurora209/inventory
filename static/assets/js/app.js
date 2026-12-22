@@ -1,14 +1,27 @@
-import { API_ORIGIN, getDefaultApiOrigin, saveApiOrigin } from './config.js?v=2026122201';
+import { API_ORIGIN, getDefaultApiOrigin, saveApiOrigin } from './config.js?v=2026122202';
 
 const apiOriginInput = document.createElement('input');
 apiOriginInput.className = 'input';
+apiOriginInput.type = 'url';
+apiOriginInput.setAttribute('aria-label', '后端 API 地址');
+apiOriginInput.placeholder = 'http://127.0.0.1:5001';
 apiOriginInput.value = API_ORIGIN;
 apiOriginInput.style.minWidth = '260px';
 
 const saveButton = document.createElement('button');
 saveButton.textContent = '保存 API 地址';
+saveButton.type = 'button';
 saveButton.addEventListener('click', () => {
-  saveApiOrigin(apiOriginInput.value.trim() || getDefaultApiOrigin());
+  const value = apiOriginInput.value.trim() || getDefaultApiOrigin();
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('protocol');
+  } catch {
+    apiOriginInput.focus();
+    apiOriginInput.style.borderColor = '#dc2626';
+    return;
+  }
+  saveApiOrigin(value.replace(/\/+$/, ''));
   window.location.reload();
 });
 
@@ -33,7 +46,7 @@ document.querySelector('.hero')?.insertAdjacentElement('afterend', (() => {
 async function checkHealth() {
   const statusEl = document.getElementById('api-status');
   try {
-    const res = await fetch(`${API_ORIGIN}/health`);
+    const res = await fetch(`${API_ORIGIN}/health`, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (statusEl) {

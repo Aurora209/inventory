@@ -278,3 +278,36 @@ def test_dashboard_summary_stock_counts(client):
     assert summary['zero_stock_count'] >= 1
     assert summary['low_stock_only_count'] >= 1
     assert summary['low_stock_count'] >= summary['low_stock_only_count']
+
+
+def test_product_options_full_list(client):
+    pid = _create_product(client, _sku('OPT'), '选项品', quantity=3, price=2)
+    resp = client.get('/api/products/options')
+    assert resp.status_code == 200
+    options = resp.get_json()['data']
+    match = [o for o in options if o['id'] == pid]
+    assert match and match[0]['quantity'] == 3 and 'description' not in match[0]
+
+
+def test_inventory_check_rejects_negative(client):
+    pid = _create_product(client, _sku('NEG'), '负数盘点品', quantity=5, price=1)
+    resp = client.post('/api/inventory/check', json={'items': [
+        {'product_id': pid, 'system_quantity': 5, 'actual_quantity': -1}]})
+    assert resp.status_code == 400
+
+
+def test_completed_plan_cannot_be_reopened(client):
+    material = _create_product(client, _sku('MAT2'), '原料2', quantity=1000, price=0.1)
+    finished = _create_product(client, _sku('FIN2'), '成品2', quantity=0, price=10)
+    assert client.post('/api/bom', json={
+        'product_id': finished, 'material_id': material, 'quantity_required': 10,
+    }).status_code in (200, 201)
+    plan = client.post('/api/production', json={
+        'product_id': finished, 'quantity': 2, 'scheduled_date': '2026-12-23',
+    }).get_json()['data']
+    plan_id = plan['id'] if isinstance(plan, dict) else plan
+    assert client.put(f'/api/production/{plan_id}',
+                      json={'status': 'completed'}).status_code == 200
+    resp = client.put(f'/api/production/{plan_id}',
+                      json={'produced_quantity': 0, 'status': 'in_progress'})
+    assert resp.status_code == 400
