@@ -114,8 +114,9 @@ API 前缀：
 | POST | `/api/orders/<order_id>/delete` | 删除订单（DELETE 兼容端点） |
 | POST | `/api/orders/<order_id>/complete` | 完成订单 |
 | POST | `/api/orders/<order_id>/cancel` | 取消订单 |
+| POST | `/api/orders/<order_id>/revert` | 已完成订单恢复为待处理 |
 
-> 说明：订单完成、取消、重建时会同步维护交易记录与库存。
+> 说明：订单完成、取消、重建时会同步维护交易记录与库存。销售订单完成（或改单重建）前按产品汇总校验库存，库存不足返回 400 并整单回滚。
 
 ---
 
@@ -137,6 +138,11 @@ API 前缀：
 | POST | `/api/production` | 创建生产计划 |
 | PUT | `/api/production/<plan_id>` | 更新生产计划 |
 | DELETE | `/api/production/<plan_id>` | 删除生产计划 |
+
+> 说明：`produced_quantity` 增加时按展开 BOM 扣物料、成品入库（交易记录
+> `reference_no=PROD-<计划ID>`），调减时反向冲回，物料或成品库存不足整次拒绝；
+> 直接把状态改为 `completed` 而未给 `produced_quantity` 时视为全部生产完成；
+> 已生产的计划不能直接删除或更换产品，须先把已生产数量调为 0。
 
 ---
 
@@ -163,9 +169,9 @@ API 前缀：
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/reports/bom/export` | 导出 BOM Excel 报表 |
-| GET | `/api/reports/material-requirements` | 获取物料需求计划报表 |
+| GET | `/api/reports/material-requirements` | 物料需求计划（按未完成生产计划剩余量展开 BOM，单位为物料库存单位） |
 | GET | `/api/reports/cost-analysis` | 获取成本分析报表 |
-| GET | `/api/reports/purchase-list` | 获取采购清单报表 |
+| GET | `/api/reports/purchase-list` | 采购清单（未完成计划的物料缺口 × 现价，只列缺货项） |
 
 ---
 
@@ -177,6 +183,24 @@ API 前缀：
 | GET | `/api/database/backups` | 获取备份列表 |
 | POST | `/api/database/restore` | 恢复数据库备份 |
 | POST | `/api/database/cleanup` | 清理旧备份 |
+
+---
+
+## 汇率 Exchange Rates
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/exchange-rates/latest` | 最新汇率；`base` 默认 CNY，`symbols` 逗号分隔；1 小时内存缓存，接口失败时用过期缓存兜底 |
+
+---
+
+## 审计 Audit
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/audit/events` | API 访问审计事件；支持 `event_type`、`start_date`、`end_date`、`page`、`per_page`（上限 500） |
+
+> 说明：所有 `/api/` 访问（审计查询本身除外）自动记录，保留 30 天，启动时清理。
 
 ---
 
@@ -200,6 +224,7 @@ API 前缀：
 | GET | `/pages/exchange-rate.html` | 汇率工具页面 |
 | GET | `/pages/unit-converter.html` | 单位换算页面 |
 | GET | `/pages/system-config.html` | 系统配置页面 |
+| GET | `/pages/audit.html` | 审计日志页面 |
 
 ---
 
