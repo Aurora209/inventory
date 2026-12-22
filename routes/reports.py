@@ -7,10 +7,65 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 from models.bom import BOM
 from models.product import Product
+from models.production import ProductionPlan
 # 配置日志
 logger = logging.getLogger(__name__)
 
 reports_bp = Blueprint('reports', __name__)
+
+
+def _material_requirements_from_open_plans():
+    """按未完成生产计划的剩余量计算物料需求（真 MRP 口径）。
+
+    需求 = Σ（计划量 - 已生产量）× 展开 BOM 单件用量，
+    统一换算到物料的库存单位后与当前库存比较。
+    没有未完成计划时返回空列表。单产品试算请用生产页计算器。
+    """
+    plans = Product.execute_query(
+        """
+        SELECT id, product_id, quantity, COALESCE(produced_quantity, 0) AS produced_quantity
+        FROM production_plans
+        WHERE status IN ('pending', 'in_progress')
+          AND quantity > COALESCE(produced_quantity, 0)
+        """
+    )
+
+    aggregated = {}
+    for plan in plans:
+        remaining = float(plan['quantity']) - float(plan['produced_quantity'] or 0)
+        if remaining <= 0:
+            continue
+        requirements, _ = ProductionPlan._material_requirements(plan['product_id'], remaining)
+        for material_id, req in requirements.items():
+            entry = aggregated.setdefault(material_id, {
+                '物料SKU': req['sku'],
+                '物料名称': req['name'],
+                '单位': req['unit'],
+                '总需求数量': 0.0,
+                '当前库存': 0.0,
+                '缺货数量': 0.0,
+                '采购单价': 0.0,
+                '采购金额': 0.0,
+            })
+            entry['总需求数量'] += req['quantity']
+
+    if aggregated:
+        placeholders = ','.join(['?'] * len(aggregated))
+        rows = Product.execute_query(
+            f'SELECT id, quantity, price FROM products WHERE id IN ({placeholders})',
+            tuple(aggregated.keys())
+        )
+        stock_by_id = {row['id']: row for row in rows}
+        for material_id, entry in aggregated.items():
+            row = stock_by_id.get(material_id) or {}
+            entry['当前库存'] = float(row.get('quantity') or 0)
+            entry['采购单价'] = float(row.get('price') or 0)
+            entry['缺货数量'] = max(entry['总需求数量'] - entry['当前库存'], 0)
+            entry['采购金额'] = entry['缺货数量'] * entry['采购单价']
+
+    result = list(aggregated.values())
+    result.sort(key=lambda x: x['缺货数量'], reverse=True)
+    return result
 
 @reports_bp.route('/reports/bom/export', methods=['GET'])
 def export_bom_excel():
@@ -105,40 +160,13 @@ def export_bom_excel():
 
 @reports_bp.route('/reports/material-requirements', methods=['GET'])
 def get_material_requirements():
-    """生成物料需求计划报表"""
+    """物料需求计划：按未完成生产计划剩余量展开 BOM，与库存比较算缺口。"""
     try:
-        # 一次查询拿到全部 BOM 明细，直接按物料聚合
-        all_bom_items = BOM.get_all_bom_items()
-        material_requirements = {}
-        
-        for item in all_bom_items:
-            material_id = item['material_id']
-            material_sku = item['material_sku']
-            material_name = item['material_name']
-            required_quantity = float(item['quantity_required'])
-            unit = item.get('unit', '个')
-            
-            if material_id not in material_requirements:
-                material_requirements[material_id] = {
-                    '物料SKU': material_sku,
-                    '物料名称': material_name,
-                    '单位': unit,
-                    '总需求数量': 0,
-                    '当前库存': float(item.get('current_stock', 0)),
-                    '缺货数量': 0
-                }
-            
-            material_requirements[material_id]['总需求数量'] += required_quantity
-            material_requirements[material_id]['缺货数量'] = max(
-                material_requirements[material_id]['总需求数量'] - 
-                material_requirements[material_id]['当前库存'], 
-                0
-            )
-        
-        # 转换为列表并排序
-        result = list(material_requirements.values())
-        result.sort(key=lambda x: x['缺货数量'], reverse=True)
-        
+        result = _material_requirements_from_open_plans()
+        # 物料需求报表不带采购价格列
+        for row in result:
+            row.pop('采购单价', None)
+            row.pop('采购金额', None)
         return APIResponse.success(data=result, message='生成物料需求计划报表成功')
     except Exception as e:
         logger.error("生成物料需求计划报表时出错: %s", str(e), exc_info=True)
@@ -177,7 +205,7 @@ def get_cost_analysis():
                 '产品名称': product.get('name', ''),
                 '物料数量': entry['material_count'],
                 '总成本': total_cost,
-                '单位成本': total_cost if quantity > 0 else 0
+                '单位成本': total_cost
             })
         
         # 按总成本排序
@@ -190,54 +218,12 @@ def get_cost_analysis():
 
 @reports_bp.route('/reports/purchase-list', methods=['GET'])
 def get_purchase_list():
-    """生成采购清单报表"""
+    """采购清单：未完成生产计划的物料缺口 × 物料现价，只列缺货项。"""
     try:
-        # 一次查询拿到全部 BOM 明细，直接按物料聚合
-        all_bom_items = BOM.get_all_bom_items()
-        material_requirements = {}
-        
-        for item in all_bom_items:
-            material_id = item['material_id']
-            material_sku = item['material_sku']
-            material_name = item['material_name']
-            required_quantity = float(item['quantity_required'])
-            unit = item.get('unit', '个')
-            current_stock = float(item.get('current_stock', 0))
-            material_price = float(item.get('material_price', 0))
-            
-            if material_id not in material_requirements:
-                material_requirements[material_id] = {
-                    '物料SKU': material_sku,
-                    '物料名称': material_name,
-                    '单位': unit,
-                    '总需求数量': 0,
-                    '当前库存': current_stock,
-                    '采购单价': material_price,
-                    '缺货数量': 0,
-                    '采购金额': 0
-                }
-            
-            material_requirements[material_id]['总需求数量'] += required_quantity
-            material_requirements[material_id]['缺货数量'] = max(
-                material_requirements[material_id]['总需求数量'] - 
-                material_requirements[material_id]['当前库存'], 
-                0
-            )
-            material_requirements[material_id]['采购金额'] = (
-                material_requirements[material_id]['缺货数量'] * 
-                material_requirements[material_id]['采购单价']
-            )
-        
-        # 过滤出需要采购的物料（缺货数量 > 0）
-        purchase_list = [
-            item for item in material_requirements.values() 
-            if item['缺货数量'] > 0
-        ]
-        
-        # 按采购金额排序
-        purchase_list.sort(key=lambda x: x['采购金额'], reverse=True)
-        
-        return APIResponse.success(data=purchase_list, message='生成采购清单报表成功')
+        result = [row for row in _material_requirements_from_open_plans()
+                  if row['缺货数量'] > 0]
+        result.sort(key=lambda x: x['采购金额'], reverse=True)
+        return APIResponse.success(data=result, message='生成采购清单报表成功')
     except Exception as e:
         logger.error("生成采购清单报表时出错: %s", str(e), exc_info=True)
         return APIResponse.internal_error('生成采购清单报表失败')
