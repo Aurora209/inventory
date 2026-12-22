@@ -115,8 +115,9 @@ class BOM(BaseModel):
     def get_by_product_with_components(cls, product_id, processed_products=None, depth=0, max_depth=20):
         """
         根据产品获取BOM，递归展开所有子组件。
-        已优化：复用同一个 processed_products 集合，避免频繁 copy。
-        增加最大递归深度保护。
+        processed_products 只记录当前递归路径（返回前移除），
+        这样同一子组件被多个分支引用时每个分支都能展开，
+        同时仍能拦截真正的循环引用。增加最大递归深度保护。
         """
         if processed_products is None:
             processed_products = set()
@@ -147,7 +148,7 @@ class BOM(BaseModel):
 
                 for sub_item in expanded_sub_bom:
                     sub_quantity = quantity_required * float(sub_item['quantity_required'])
-                    key = sub_item['material_id']
+                    key = (sub_item['material_id'], sub_item.get('unit', '个'))
                     if key in final_bom:
                         final_bom[key]['quantity_required'] += sub_quantity
                         material_price = float(sub_item.get('material_price', 0))
@@ -169,7 +170,7 @@ class BOM(BaseModel):
                             'current_stock': sub_item.get('current_stock', 0)
                         }
             else:
-                key = material['material_id']
+                key = (material['material_id'], material.get('unit', '个'))
                 if key in final_bom:
                     final_bom[key]['quantity_required'] += quantity_required
                     material_price = float(material.get('material_price', 0))
@@ -191,8 +192,9 @@ class BOM(BaseModel):
                         'current_stock': material.get('current_stock', 0)
                     }
 
+        processed_products.discard(product_id)
         return list(final_bom.values())
-    
+
     @staticmethod
     def convert_unit_price(base_price, base_unit, target_unit):
         """单位价格换算方法"""
