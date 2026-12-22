@@ -11,9 +11,11 @@ services:
       - FLASK_RUN_PORT=5001
       - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
       - CORS_ORIGINS=${CORS_ORIGINS:-*}
+      - INVENTORY_DATA_DIR=/data
+      - LOG_DIR=/logs
     volumes:
-      - ./data:/app/data
-      - ./logs:/app/logs
+      - ./data:/data
+      - ./logs:/logs
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
       interval: 30s
