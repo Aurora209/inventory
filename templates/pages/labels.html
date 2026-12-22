@@ -1,22 +1,8 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>箱唛标签打印 - 库存管理系统</title>
-  <link rel="stylesheet" href="/static/assets/css/bundle.css?v=2026122202" />
-</head>
+{% set page_title = '箱唛标签打印' %}
+{% include 'partials/head.html' %}
 <body class="labels-page">
-  <header class="site-header no-label-print">
-    <div class="header-content">
-      <div>
-        <h1>箱唛标签打印</h1>
-        <p>从订单/装箱单生成 100mm × 100mm 箱子标签，也可手工录入或导入 CSV</p>
-      </div>
-      <div class="status" id="page-status" aria-live="polite">可直接录入</div>
-    </div>
-  </header>
-  <nav class="main-nav no-label-print" id="main-nav"></nav>
+  {% set page_heading = '箱唛标签打印' %}{% set page_subtitle = '从订单/装箱单生成 100mm × 100mm 箱子标签，也可手工录入或导入 CSV' %}{% set header_class = 'no-label-print' %}{% set page_status = '可直接录入' %}
+{% include 'partials/header.html' %}
 
   <main class="layout main-content label-app" id="appLayout">
     <section class="label-panel input-panel no-label-print">
@@ -130,12 +116,9 @@
     </tr>
   </template>
 
-  <footer class="page-footer no-label-print">
-    <div class="footer-content">
-      <p>&copy; 库存管理系统</p>
-    </div>
-  </footer>
+  {% set footer_class = 'no-label-print' %}
+{% include 'partials/footer.html' %}
 
-  <script type="module" src="/static/assets/js/labels.js?v=2026122202"></script>
+  <script type="module" src="/static/assets/js/labels.js?v=2026122203"></script>
 </body>
 </html>

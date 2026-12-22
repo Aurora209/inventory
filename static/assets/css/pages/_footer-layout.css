@@ -17,13 +17,7 @@ body > main.main-content {
 .page-footer {
   margin-top: auto;
   flex-shrink: 0;
-}
-/* Flex body fix: keep top navigation full page width instead of shrink-to-content */
-.main-nav {
-  width: 100%;
-}
-
-/* Sticky footer support for dashboard layout (dashboard uses .dashboard-layout, not .main-content) */
+}/* Sticky footer support for dashboard layout (dashboard uses .dashboard-layout, not .main-content) */
 body > main.layout {
   flex: 1 0 auto;
 }

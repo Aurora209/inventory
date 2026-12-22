@@ -1,15 +1,3 @@
-/* Unified stat cards — consistent height and layout across all pages */
-/* Visual styles (colors, borders, icon shapes) are in base.css */
-
-.products-stat-card,
-.order-summary-card,
-.inventory-page > .grid > .card,
-body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .card {
-  height: 114px;
-  min-height: 114px;
-  padding: 24px 30px;
-}
-
 /* Inline stat values rendered by JS */
 body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .card p[style*="font-size:28px"],
 #fx-result,
@@ -24,16 +12,7 @@ body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .ca
 .bom-list-card,
 .products-toolbar-card {
   margin-top: 0 !important;
-}
-
-/* Column layout for order-summary and inventory cards */
-body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-/* Hide section headers inside stat/order cards */
+}/* Hide section headers inside stat/order cards */
 .stat-card .section-header,
 .order-summary-card .section-header {
   display: none !important;
@@ -45,8 +24,6 @@ body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .ca
 .inventory-page > .grid,
 .dashboard-summary {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 30px;
 }
 
 /* Dashboard panel title + filters */
@@ -55,7 +32,6 @@ body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .ca
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
@@ -66,7 +42,6 @@ body:not(.dashboard-page) .layout.main-content > .grid.two-col:first-child > .ca
 .dashboard-filters {
   display: flex;
   align-items: center;
-  gap: 12px;
   flex-wrap: wrap;
 }
 

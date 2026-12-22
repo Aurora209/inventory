@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122202';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122203';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';

@@ -5,7 +5,6 @@
 
 .exchange-rate-page .section {
   margin-bottom: 30px;
-  padding: 24px;
   border-radius: 12px;
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
 }
@@ -27,13 +26,11 @@
 
 .exchange-rate-page .rates-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
 }
 
 .exchange-rate-page .rate-card {
   min-height: 112px;
-  display: flex;
   align-items: center;
   gap: 12px;
   padding: 16px;
@@ -57,7 +54,6 @@
 
 .exchange-rate-page .currency-info {
   flex: 1 1 auto;
-  min-width: 0;
 }
 
 .exchange-rate-page .currency-name {
@@ -71,23 +67,14 @@
   color: var(--secondary-color);
   font-size: 13px;
   margin-top: 4px;
-}
-
-.exchange-rate-page .exchange-rate {
-  margin-left: auto;
-  text-align: right;
-}
-
-.exchange-rate-page .rate-middle {
+}.exchange-rate-page .rate-middle {
   color: var(--primary-color);
-  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .exchange-rate-page .change-indicator {
   flex: 0 0 auto;
-  min-width: 58px;
   padding: 4px 8px;
   border-radius: 999px;
   font-size: 12px;
@@ -254,18 +241,7 @@
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
   margin-bottom: 16px;
-}
-
-.exchange-rate-page #history-summary .stat-card {
-  height: auto !important;
-  min-height: 86px !important;
-  padding: 16px 20px !important;
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  gap: 6px !important;
-}
-
-@media (max-width: 768px) {
+}@media (max-width: 768px) {
   .exchange-rate-page .section-header,
   .exchange-rate-page .form-row,
   .exchange-rate-page .converter-container,

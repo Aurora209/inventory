@@ -166,9 +166,6 @@
 .po-line-table-wrap {
   max-height: 44vh !important;
   margin: 0;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
 }
 
 .po-line-table {
@@ -177,13 +174,8 @@
 
 .po-line-table th {
   padding: 12px 10px !important;
-  background: #eef2f7 !important;
-  color: #1f2937 !important;
   border-bottom: 1px solid #d8dee8 !important;
   font-size: 12px !important;
-  font-weight: 800 !important;
-  letter-spacing: 0;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 

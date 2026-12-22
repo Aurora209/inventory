@@ -107,27 +107,10 @@
 }
 
 .label-panel {
-  background: white;
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
-  padding: 20px;
   overflow: hidden;
-}
-
-.label-subpanel {
-  background: var(--light-color);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 16px;
-}
-
-.label-toolbar {
-  display: flex;
-  gap: 10px;
+}.label-toolbar {
   align-items: center;
   margin-bottom: 16px;
-  flex-wrap: wrap;
 }
 
 .label-toolbar select,
@@ -137,19 +120,7 @@
   border: 1px solid var(--border-color);
   padding: 0 10px;
   font-size: 14px;
-}
-
-.label-table-wrap {
-  overflow-x: auto;
-}
-
-.carton-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
-}
-
-.carton-grid .carton-item {
+}.carton-grid .carton-item {
   background: white;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -199,15 +170,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.label-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 16px;
-}
-
-/* ── Shared Utilities ────────────────────────────── */
+}/* ── Shared Utilities ────────────────────────────── */
 .text-right {
   text-align: right;
 }

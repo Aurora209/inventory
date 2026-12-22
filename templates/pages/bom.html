@@ -1,22 +1,8 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BOM 管理 - 库存管理系统</title>
-  <link rel="stylesheet" href="/static/assets/css/bundle.css?v=2026122202" />
-</head>
+{% set page_title = 'BOM 管理' %}
+{% include 'partials/head.html' %}
 <body class="bom-page-body">
-  <header class="site-header">
-    <div class="header-content">
-      <div>
-        <h1>BOM管理</h1>
-        <p>产品 BOM、物料构成与成本结构管理</p>
-      </div>
-      <div class="status" id="page-status" aria-live="polite">准备加载...</div>
-    </div>
-  </header>
-  <nav class="main-nav" id="main-nav"></nav>
+  {% set page_heading = 'BOM管理' %}{% set page_subtitle = '产品 BOM、物料构成与成本结构管理' %}
+{% include 'partials/header.html' %}
   <main class="layout main-content bom-page">
     <section class="section products-toolbar-card bom-toolbar-card">
       <div class="products-toolbar products-toolbar-image-style bom-toolbar-image-style">
@@ -177,7 +163,7 @@
       </div>
     </div>
   </main>
-  <footer class="page-footer"><div class="footer-content"><p>&copy; 库存管理系统</p></div></footer>
-  <script type="module" src="/static/assets/js/bom.js?v=2026122202"></script>
+  {% include 'partials/footer.html' %}
+  <script type="module" src="/static/assets/js/bom.js?v=2026122203"></script>
 </body>
 </html>

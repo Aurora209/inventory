@@ -10,8 +10,6 @@
   height: 95vh;
   max-width: none;
   max-height: none;
-  border-radius: 7px;
-  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.28);
 }
 
 .purchase-order-modal-header {
@@ -79,9 +77,6 @@
 }
 
 .purchase-order-items-table {
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
   margin-bottom: 20px;
 }
 
@@ -137,7 +132,6 @@
 .purchase-order-modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 14px;
   margin-top: 18px;
   padding: 16px 24px;
   border-top: 1px solid #e5e7eb;

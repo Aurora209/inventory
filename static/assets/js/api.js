@@ -1,4 +1,4 @@
-import { API_BASE, API_ORIGIN } from './config.js?v=2026122202';
+import { API_BASE, API_ORIGIN } from './config.js?v=2026122203';
 
 function getErrorMessage(response, data, fallback = '请求失败') {
   return data?.error?.message || data?.message || `${fallback}: ${response.status}`;
@@ -167,6 +167,7 @@ export function buildMainNav(current = '') {
 
   return `
     <div class="nav-container">
+      <button type="button" class="nav-menu-toggle" aria-expanded="false" aria-label="展开导航菜单">☰ 菜单</button>
       <ul class="nav-list">
         ${primaryHtml}
         <li class="dropdown">
@@ -216,4 +217,13 @@ document.addEventListener('keydown', (event) => {
     drop.classList.remove('open');
     drop.querySelector('.dropdown-toggle')?.setAttribute('aria-expanded', 'false');
   });
+});
+
+// 移动端汉堡菜单
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('.nav-menu-toggle');
+  if (!toggle) return;
+  const container = toggle.closest('.nav-container');
+  const open = container.classList.toggle('nav-open');
+  toggle.setAttribute('aria-expanded', String(open));
 });

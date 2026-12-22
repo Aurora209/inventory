@@ -1,0 +1,10 @@
+  <header class="site-header{{ ' ' + header_class if header_class is defined and header_class else '' }}">
+    <div class="header-content">
+      <div>
+        <h1>{{ page_heading }}</h1>
+        <p>{{ page_subtitle }}</p>
+      </div>
+      <div class="status" id="{{ page_status_id if page_status_id is defined and page_status_id else 'page-status' }}" aria-live="polite">{{ page_status if page_status is defined and page_status else '准备加载...' }}</div>
+    </div>
+  </header>
+  <nav class="main-nav{{ ' ' + header_class if header_class is defined and header_class else '' }}" id="main-nav"></nav>

@@ -4,7 +4,6 @@
   position: relative;
   justify-content: center;
   text-align: center;
-  min-height: 72px;
 }
 
 .site-header .header-content > div:first-child {
@@ -86,19 +85,7 @@
 .transaction-item,
 .dashboard-page .empty-state.compact {
   background: var(--background-color);
-}
-
-.dashboard-stat-card,
-.dashboard-panel {
-  background: white;
-  box-shadow: var(--shadow-sm);
-}
-
-.production-panel {
-  box-shadow: var(--shadow-sm);
-}
-
-@media (max-width: 768px) {
+}@media (max-width: 768px) {
   .site-header .header-content {
     align-items: center;
     text-align: center;

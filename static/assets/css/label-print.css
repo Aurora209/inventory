@@ -1,12 +1,14 @@
 @font-face {
   font-family: 'LocalCalibri';
-  src: url('/static/assets/fonts/calibri.ttf') format('truetype');
+  src: url('/static/assets/fonts/calibri.woff2?v=2026122203') format('woff2'),
+       url('/static/assets/fonts/calibri.ttf') format('truetype');
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: 'LocalCalibri';
-  src: url('/static/assets/fonts/calibrib.ttf') format('truetype');
+  src: url('/static/assets/fonts/calibrib.woff2?v=2026122203') format('woff2'),
+       url('/static/assets/fonts/calibrib.ttf') format('truetype');
   font-weight: 700;
   font-display: swap;
 }
@@ -121,12 +123,7 @@ table.input-table { width: 100%; min-width: 0; border-collapse: collapse; font-s
   .label-sheet[data-size="150x100"] {
     width: 150mm !important;
     height: 100mm !important;
-  }
-  .label-sheet[data-size="150x100"] .label-inner {
-    width: 150mm !important;
-    height: 100mm !important;
-  }
-  .label-sheet[data-size="150x100"] .label-grid {
+  }.label-sheet[data-size="150x100"] .label-grid {
     width: 140mm !important;
   }
   .label-sheet[data-size="100x100"] {

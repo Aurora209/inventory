@@ -1,22 +1,8 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>产品管理 - 库存管理系统</title>
-  <link rel="stylesheet" href="/static/assets/css/bundle.css?v=2026122202" />
-</head>
+{% set page_title = '产品管理' %}
+{% include 'partials/head.html' %}
 <body>
-  <header class="site-header">
-    <div class="header-content">
-      <div>
-        <h1>产品管理</h1>
-        <p>产品信息、SKU 与分类统一管理</p>
-      </div>
-      <div class="status" id="page-status" aria-live="polite">准备加载...</div>
-    </div>
-  </header>
-  <nav class="main-nav" id="main-nav"></nav>
+  {% set page_heading = '产品管理' %}{% set page_subtitle = '产品信息、SKU 与分类统一管理' %}
+{% include 'partials/header.html' %}
 
   <main class="layout main-content products-page">
     <section class="grid two-col products-stats-grid" style="margin-bottom:16px;">
@@ -198,12 +184,8 @@
     </div>
   </main>
 
-  <footer class="page-footer">
-    <div class="footer-content">
-      <p>&copy; 库存管理系统</p>
-    </div>
-  </footer>
+  {% include 'partials/footer.html' %}
 
-  <script type="module" src="/static/assets/js/products.js?v=2026122202"></script>
+  <script type="module" src="/static/assets/js/products.js?v=2026122203"></script>
 </body>
 </html>

@@ -1,11 +1,5 @@
-/* Categories page - tree structure layout */
-.categories-page {
-  padding-bottom: 34px;
-}
-
 .categories-page .section {
   margin-bottom: 30px;
-  padding: 24px;
   border-radius: 12px;
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
 }
@@ -13,14 +7,7 @@
 .categories-page .section-header {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border-color);
-}
-
-.categories-page .section-header h3 {
-  font-size: 22px;
-  font-weight: 800;
-}
-
-.categories-page .categories-tree {
+}.categories-page .categories-tree {
   min-height: 200px;
 }
 
@@ -52,12 +39,10 @@
 }
 
 .categories-page .category-item.level-2 {
-  background: white;
   border-left: 4px solid var(--success-color);
 }
 
 .categories-page .category-item.level-3 {
-  background: #fafafa;
   border-left: 4px solid var(--warning-color);
 }
 
@@ -74,7 +59,6 @@
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  gap: 12px;
 }
 
 .categories-page .category-icon {
@@ -137,7 +121,6 @@
 }
 
 .categories-page .category-actions .btn-success {
-  background: var(--success-color);
   color: white;
 }
 
@@ -208,42 +191,7 @@
 .categories-page .category-item.level-1 .category-content {
   min-height: 82px;
   padding: 16px 20px;
-}
-
-.categories-page .category-item.level-2 .category-content,
-.categories-page .category-item.level-3 .category-content {
-  min-height: 66px;
-  padding: 12px 18px;
-}
-
-.categories-page .category-item.level-2 .category-icon,
-.categories-page .category-item.level-3 .category-icon {
-  flex-basis: 34px;
-  width: 34px;
-  height: 34px;
-  color: var(--primary-color);
-  background: rgba(74, 144, 226, 0.08);
-  font-size: 16px;
-}
-
-.categories-page .category-item.level-1 .category-icon {
-  color: var(--primary-color);
-  background: rgba(74, 144, 226, 0.10);
-}
-
-.categories-page .category-item.level-2 .category-name,
-.categories-page .category-item.level-3 .category-name {
-  font-size: 16px;
-  margin-bottom: 3px;
-}
-
-.categories-page .category-item.level-2 .category-meta,
-.categories-page .category-item.level-3 .category-meta {
-  font-size: 12px;
-  gap: 6px 10px;
-}
-
-.categories-page .category-item.level-2 .category-id,
+}.categories-page .category-item.level-2 .category-id,
 .categories-page .category-item.level-2 .category-level,
 .categories-page .category-item.level-2 .category-parent,
 .categories-page .category-item.level-2 .category-product-count,
@@ -251,7 +199,6 @@
 .categories-page .category-item.level-3 .category-level,
 .categories-page .category-item.level-3 .category-parent,
 .categories-page .category-item.level-3 .category-product-count {
-  min-height: 20px;
   background: rgba(74, 144, 226, 0.08);
   color: var(--secondary-color);
 }

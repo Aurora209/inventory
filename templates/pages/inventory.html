@@ -1,22 +1,8 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>库存管理 - 库存管理系统</title>
-  <link rel="stylesheet" href="/static/assets/css/bundle.css?v=2026122202" />
-</head>
+{% set page_title = '库存管理' %}
+{% include 'partials/head.html' %}
 <body>
-  <header class="site-header">
-    <div class="header-content">
-      <div>
-        <h1>库存管理</h1>
-        <p>库存清单、预警状态与盘点流程统一管理</p>
-      </div>
-      <div class="status" id="page-status" aria-live="polite">准备加载...</div>
-    </div>
-  </header>
-  <nav class="main-nav" id="main-nav"></nav>
+  {% set page_heading = '库存管理' %}{% set page_subtitle = '库存清单、预警状态与盘点流程统一管理' %}
+{% include 'partials/header.html' %}
   <main class="layout main-content inventory-page">
     <section class="grid two-col">
       <article class="card stat-card"><div class="stat-icon">📦</div><div><p id="stat-total-products" class="stat-value">-</p><p class="stat-label">总产品数</p></div></article>
@@ -66,12 +52,7 @@
       <p class="message" id="page-message" aria-live="polite"></p>
     </section>
   </main>
-  <footer class="page-footer">
-    <div class="footer-content">
-      <p>&copy; 库存管理系统</p>
-      
-    </div>
-  </footer>
-  <script type="module" src="/static/assets/js/inventory.js?v=2026122202"></script>
+  {% include 'partials/footer.html' %}
+  <script type="module" src="/static/assets/js/inventory.js?v=2026122203"></script>
 </body>
 </html>

@@ -1,22 +1,8 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>销售订单 - 库存管理系统</title>
-  <link rel="stylesheet" href="/static/assets/css/bundle.css?v=2026122202" />
-</head>
+{% set page_title = '销售订单' %}
+{% include 'partials/head.html' %}
 <body class="order-page sales">
-  <header class="site-header">
-    <div class="header-content">
-      <div>
-        <h1>销售订单</h1>
-        <p>销售订单、客户交付与开票流程管理</p>
-      </div>
-      <div class="status" id="page-status" aria-live="polite">准备加载...</div>
-    </div>
-  </header>
-  <nav class="main-nav" id="main-nav"></nav>
+  {% set page_heading = '销售订单' %}{% set page_subtitle = '销售订单、客户交付与开票流程管理' %}
+{% include 'partials/header.html' %}
 
   <main class="layout main-content">
     <section class="grid two-col">
@@ -178,13 +164,9 @@
     </section>
   </main>
 
-  <footer class="page-footer">
-    <div class="footer-content">
-      <p>&copy; 库存管理系统</p>
-    </div>
-  </footer>
+  {% include 'partials/footer.html' %}
 
   <script>window.ORDER_PAGE_TYPE = 'sales';</script>
-  <script type="module" src="/static/assets/js/orders-page.js?v=2026122202"></script>
+  <script type="module" src="/static/assets/js/orders-page.js?v=2026122203"></script>
 </body>
 </html>
