@@ -4,7 +4,7 @@
 查询全部走 SQL 下推（WHERE + LIMIT），不加载全表。
 """
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from models.base import BaseModel, register_table_columns
@@ -119,3 +119,15 @@ class AuditLog(BaseModel):
             params.append(f"{end_date} 23:59:59.999999")
         rows = cls.execute_query(query, tuple(params))
         return int(rows[0]["total"]) if rows else 0
+
+    @classmethod
+    def prune_old_events(cls, retain_days: int = 30) -> int:
+        """删除超过保留天数的审计事件，防止无限膨胀。"""
+        cutoff = datetime.now() - timedelta(days=retain_days)
+        cutoff_str = cutoff.strftime('%Y-%m-%d %H:%M:%S')
+        affected = cls.execute_update(
+            "DELETE FROM audit_log WHERE created_at < ?", (cutoff_str,)
+        )
+        if affected:
+            logger.info("审计日志清理: 删除 %s 条超过 %s 天的事件", affected, retain_days)
+        return affected
