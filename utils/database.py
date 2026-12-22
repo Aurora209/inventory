@@ -136,6 +136,7 @@ def init_database():
     from models.order import Order
     from models.order_item import OrderItem
     from models.production import ProductionPlan
+    from models.audit_log import AuditLog
     
     # 确保数据目录存在
     config.ensure_data_dir()
@@ -151,7 +152,8 @@ def init_database():
         Transaction,
         Order,
         OrderItem,
-        ProductionPlan
+        ProductionPlan,
+        AuditLog
     ]
     
     for table_class in tables:

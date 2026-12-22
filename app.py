@@ -1,5 +1,5 @@
 """Flask 应用入口与应用工厂。"""
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 import os
@@ -58,6 +58,7 @@ def create_app(config_name=None):
     from routes.reports import reports_bp
     from routes.database import database_bp
     from routes.exchange_rates import exchange_rates_bp
+    from routes.audit import audit_bp
     from routes.pages import register_page_routes
     
     app.register_blueprint(categories_bp, url_prefix='/api')
@@ -71,6 +72,7 @@ def create_app(config_name=None):
     app.register_blueprint(reports_bp, url_prefix='/api')
     app.register_blueprint(database_bp, url_prefix='/api')
     app.register_blueprint(exchange_rates_bp, url_prefix='/api')
+    app.register_blueprint(audit_bp, url_prefix='/api')
     register_page_routes(app)
 
     # 初始化数据库
@@ -110,6 +112,27 @@ def create_app(config_name=None):
         logging.getLogger(__name__).exception("未处理异常: %s", error)
         return APIResponse.internal_error()
     
+    # 审计日志：自动记录 /api/ 访问（排除审计查询端点自身，避免自记录）
+    @app.after_request
+    def _audit_api_access(response):
+        # 跳过审计查询端点本身，防止无限自记录
+        if not request.path.startswith('/api/') or request.path.startswith('/api/audit/'):
+            return response
+        try:
+            from models.audit_log import AuditLog
+            AuditLog.record_event(
+                event_type='api_access',
+                method=request.method,
+                path=request.path,
+                status_code=response.status_code,
+                ip_address=request.remote_addr,
+                user_agent=(request.headers.get('User-Agent') or '')[:200],
+            )
+        except Exception:
+            # 审计失败绝不影响业务响应
+            pass
+        return response
+
     # 健康检查
     @app.route('/health')
     def health_check():

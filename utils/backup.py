@@ -29,7 +29,8 @@ def backup_database():
             return None
 
         backup_dir = _ensure_backup_dir()
-        timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+        # 含微秒，避免同一秒内的两次备份相互覆盖
+        timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f')
         backup_file = os.path.join(backup_dir, f'inventory_backup_{timestamp}.db')
 
         with db_manager.get_connection() as source_conn:

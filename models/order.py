@@ -1,6 +1,7 @@
 import logging
 import re
 import random
+from typing import Any, Dict
 from models.base import BaseModel
 from models.order_item import OrderItem
 from models.product import Product
@@ -70,6 +71,53 @@ class Order(BaseModel):
                         pass
         except Exception:
             pass
+
+    @classmethod
+    def get_statistics(cls) -> Dict[str, Any]:
+        """SQL 聚合获取订单统计，替代全量加载。"""
+        query = '''SELECT
+                COUNT(*) as total_orders,
+                SUM(CASE WHEN order_type = 'purchase' THEN 1 ELSE 0 END) as purchase_orders,
+                SUM(CASE WHEN order_type = 'sales' THEN 1 ELSE 0 END) as sales_orders,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_orders,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_orders,
+                SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) as cancelled_orders,
+                SUM(CASE WHEN order_type = 'purchase' AND status = 'pending' THEN 1 ELSE 0 END) as purchase_pending_orders,
+                SUM(CASE WHEN order_type = 'purchase' AND status = 'completed' THEN 1 ELSE 0 END) as purchase_completed_orders,
+                SUM(CASE WHEN order_type = 'purchase' AND status = 'cancelled' THEN 1 ELSE 0 END) as purchase_cancelled_orders,
+                SUM(CASE WHEN order_type = 'sales' AND status = 'pending' THEN 1 ELSE 0 END) as sales_pending_orders,
+                SUM(CASE WHEN order_type = 'sales' AND status = 'completed' THEN 1 ELSE 0 END) as sales_completed_orders,
+                SUM(CASE WHEN order_type = 'sales' AND status = 'cancelled' THEN 1 ELSE 0 END) as sales_cancelled_orders,
+                COALESCE(SUM(total_amount), 0) as total_amount,
+                COALESCE(SUM(CASE WHEN order_type = 'purchase' THEN total_amount ELSE 0 END), 0) as purchase_amount,
+                COALESCE(SUM(CASE WHEN order_type = 'sales' THEN total_amount ELSE 0 END), 0) as sales_amount
+            FROM orders'''
+        rows = cls.execute_query(query)
+        row = rows[0] if rows else {}
+
+        def _num(key):
+            return int(row.get(key) or 0)
+
+        def _amount(key):
+            return round(float(row.get(key) or 0), 2)
+
+        return {
+            'total_orders': _num('total_orders'),
+            'purchase_orders': _num('purchase_orders'),
+            'sales_orders': _num('sales_orders'),
+            'pending_orders': _num('pending_orders'),
+            'completed_orders': _num('completed_orders'),
+            'cancelled_orders': _num('cancelled_orders'),
+            'purchase_pending_orders': _num('purchase_pending_orders'),
+            'purchase_completed_orders': _num('purchase_completed_orders'),
+            'purchase_cancelled_orders': _num('purchase_cancelled_orders'),
+            'sales_pending_orders': _num('sales_pending_orders'),
+            'sales_completed_orders': _num('sales_completed_orders'),
+            'sales_cancelled_orders': _num('sales_cancelled_orders'),
+            'total_amount': _amount('total_amount'),
+            'purchase_amount': _amount('purchase_amount'),
+            'sales_amount': _amount('sales_amount'),
+        }
 
     @classmethod
     def get_orders_page(cls, order_type=None, status=None, search=None,
