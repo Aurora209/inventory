@@ -51,15 +51,16 @@ def get_stock_alerts():
         logger.debug('get_stock_alerts called')
         category_id = request.args.get('category_id', '').strip()
         limit = get_limit()
-        category_filter = set(CategoryService.get_descendant_ids(category_id)) if category_id else None
-        alerts = InventoryService.get_stock_alerts()
+        # 分类过滤（含子分类）与 limit 全部下推到 SQL
+        category_filter = CategoryService.get_descendant_ids(category_id) if category_id else None
+        alerts = InventoryService.get_stock_alerts(
+            category_ids=category_filter,
+            limit=limit,
+        )
 
         # 调整数据格式以匹配前端期望
         formatted_alerts = []
         for alert in alerts:
-            alert_category_id = alert.get('category_id')
-            if category_filter and str(alert_category_id) not in category_filter:
-                continue
             name = alert.get('product_name', '未知产品')
             sku = alert.get('sku', '')
             quantity = alert.get('current_quantity', 0) or 0
@@ -69,15 +70,13 @@ def get_stock_alerts():
                 'id': alert.get('id', 0) or 0,
                 'product_name': name,
                 'sku': sku,
-                'category_id': alert_category_id,
+                'category_id': alert.get('category_id'),
                 'category_name': alert.get('category_name', ''),
                 'current_quantity': quantity,
                 'min_stock': min_stock,
                 'status': 'low' if quantity <= min_stock and quantity > 0 else 'zero'
             }
             formatted_alerts.append(formatted_alert)
-            if len(formatted_alerts) >= limit:
-                break
 
         return APIResponse.success(
             data={'alerts': formatted_alerts},
