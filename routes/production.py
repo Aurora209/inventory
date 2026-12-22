@@ -64,7 +64,7 @@ def update_production_plan(plan_id):
     """更新生产计划"""
     try:
         logger.debug('update_production_plan called with id: %s', plan_id)
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
 
         # 更新生产计划
         plan = ProductionPlan.update(
