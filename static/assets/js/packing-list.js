@@ -1,4 +1,4 @@
-import { apiGet, apiPut, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122203';
+import { apiGet, apiPut, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122204';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('packing-list');
 

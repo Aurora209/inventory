@@ -168,6 +168,36 @@ def create_bom_item():
         logger.exception('Error in create_bom_item: %s', e)
         return APIResponse.internal_error()
 
+@bom_bp.route('/bom/batch', methods=['POST'])
+def create_bom_items_batch():
+    """批量创建 BOM 项（单事务，任一项失败整批回滚）"""
+    try:
+        data = request.get_json(silent=True) or {}
+        raw_items = data.get('items')
+        if data.get('product_id') in (None, '') or not isinstance(raw_items, list) or not raw_items:
+            return APIResponse.error('product_id 与非空 items 不能为空', code=400, error_code='VALIDATION_ERROR')
+        try:
+            product_id = int(data['product_id'])
+            items = []
+            for raw in raw_items:
+                if not isinstance(raw, dict) or raw.get('material_id') in (None, '') or raw.get('quantity_required') in (None, ''):
+                    return APIResponse.error('每个物料项都需要 material_id 与 quantity_required', code=400, error_code='VALIDATION_ERROR')
+                items.append({
+                    'material_id': int(raw['material_id']),
+                    'quantity_required': float(raw['quantity_required']),
+                    'unit': raw.get('unit') or '个',
+                })
+        except (ValueError, TypeError):
+            return APIResponse.error('数据类型错误，请检查输入值', code=400, error_code='VALIDATION_ERROR')
+        created = BOM.create_many(product_id, items)
+        return APIResponse.created(data={'items': created, 'count': len(created)}, message='批量创建BOM项成功')
+    except ValueError as e:
+        logger.warning('ValueError in create_bom_items_batch: %s', e)
+        return APIResponse.error(str(e), code=400, error_code='VALIDATION_ERROR')
+    except Exception as e:
+        logger.exception('Error in create_bom_items_batch: %s', e)
+        return APIResponse.internal_error()
+
 @bom_bp.route('/bom/<int:bom_id>', methods=['PUT'])
 def update_bom_item(bom_id):
     """更新BOM项"""

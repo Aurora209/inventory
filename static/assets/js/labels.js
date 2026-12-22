@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122203';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122204';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 
@@ -267,6 +267,7 @@ function renderTable() {
       input.addEventListener('blur', e => { rows[index][key] = e.target.value; handleRowAutoConvert(rows[index], key); saveRows(); renderTable(); renderLabels(); });
     });
     tr.querySelector('.delete-row').addEventListener('click', () => {
+      if (!confirm('确定删除这一行箱唛数据吗？')) return;
       rows.splice(index, 1);
       if (rows.length === 0) rows.push(defaultRow());
       saveRows(); renderTable(); renderLabels();

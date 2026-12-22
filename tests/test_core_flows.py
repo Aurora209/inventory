@@ -311,3 +311,46 @@ def test_completed_plan_cannot_be_reopened(client):
     resp = client.put(f'/api/production/{plan_id}',
                       json={'produced_quantity': 0, 'status': 'in_progress'})
     assert resp.status_code == 400
+
+
+def test_bom_batch_create_atomic(client):
+    fin = _create_product(client, _sku('BFIN'), '批量成品', quantity=0)
+    mat_a = _create_product(client, _sku('BMATA'), '物料A', quantity=100)
+    mat_b = _create_product(client, _sku('BMATB'), '物料B', quantity=100)
+
+    # 正常批量创建
+    resp = client.post('/api/bom/batch', json={
+        'product_id': fin,
+        'items': [
+            {'material_id': mat_a, 'quantity_required': 2, 'unit': '个'},
+            {'material_id': mat_b, 'quantity_required': 3, 'unit': '个'},
+        ],
+    })
+    assert resp.status_code == 201, resp.get_json()
+    assert resp.get_json()['data']['count'] == 2
+    items = client.get(f'/api/bom?product_id={fin}').get_json()['data']['items']
+    assert {i['material_id'] for i in items} == {mat_a, mat_b}
+
+    # 第二项与已有 BOM 重复：整批回滚，第一项（新物料）也不能留下
+    mat_c = _create_product(client, _sku('BMATC'), '物料C', quantity=100)
+    resp = client.post('/api/bom/batch', json={
+        'product_id': fin,
+        'items': [
+            {'material_id': mat_c, 'quantity_required': 1, 'unit': '个'},
+            {'material_id': mat_a, 'quantity_required': 1, 'unit': '个'},
+        ],
+    })
+    assert resp.status_code == 400
+    items = client.get(f'/api/bom?product_id={fin}').get_json()['data']['items']
+    assert {i['material_id'] for i in items} == {mat_a, mat_b}
+
+    # 用量非正、批内重复、空 items 均拒绝
+    for payload in (
+        {'product_id': fin, 'items': [{'material_id': mat_c, 'quantity_required': 0}]},
+        {'product_id': fin, 'items': [
+            {'material_id': mat_c, 'quantity_required': 1},
+            {'material_id': mat_c, 'quantity_required': 2}]},
+        {'product_id': fin, 'items': []},
+    ):
+        resp = client.post('/api/bom/batch', json=payload)
+        assert resp.status_code == 400, resp.get_json()

@@ -345,6 +345,54 @@ class BOM(BaseModel):
                 raise e
     
     @classmethod
+    def create_many(cls, product_id, items):
+        """批量创建 BOM 项，单事务：任一项失败整批回滚，不留半成品。
+
+        items: [{'material_id': int, 'quantity_required': float, 'unit': str}, ...]
+        """
+        import math
+
+        if not items:
+            raise ValueError('请至少添加一个物料项')
+
+        seen = set()
+        for item in items:
+            material_id = item['material_id']
+            quantity = item['quantity_required']
+            if material_id in seen:
+                raise ValueError('同一物料在批量创建中重复')
+            seen.add(material_id)
+            if product_id == material_id:
+                raise ValueError('不能添加产品自身作为物料')
+            if not math.isfinite(quantity) or quantity <= 0:
+                raise ValueError('物料用量必须大于 0')
+            if cls.has_cycle_reference(product_id, material_id):
+                raise ValueError('不能创建循环引用的组合产品 BOM')
+
+        created_ids = []
+        with cls.get_db_connection() as conn:
+            try:
+                for item in items:
+                    existing = conn.execute(
+                        'SELECT id FROM bom WHERE product_id = ? AND material_id = ?',
+                        (product_id, item['material_id']),
+                    ).fetchone()
+                    if existing:
+                        raise ValueError('该物料已存在于BOM中')
+                    cursor = conn.execute(
+                        'INSERT INTO bom (product_id, material_id, quantity_required, unit) '
+                        'VALUES (?, ?, ?, ?)',
+                        (product_id, item['material_id'],
+                         item['quantity_required'], item.get('unit') or '个'),
+                    )
+                    created_ids.append(cursor.lastrowid)
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return [cls.get_by_id(bom_id) for bom_id in created_ids]
+
+    @classmethod
     def update(cls, bom_id, quantity_required):
         """更新BOM项"""
         # 检查BOM项是否存在

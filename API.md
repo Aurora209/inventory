@@ -95,6 +95,7 @@ API 前缀：
 |------|------|------|
 | GET | `/api/bom` | 获取 BOM 列表，支持按 `product_id` 查询 |
 | POST | `/api/bom` | 创建 BOM 项 |
+| POST | `/api/bom/batch` | 批量创建 BOM 项（单事务，任一项失败整批回滚） |
 | PUT | `/api/bom/<bom_id>` | 更新 BOM 项 |
 | DELETE | `/api/bom/<bom_id>` | 删除 BOM 项 |
 | DELETE | `/api/bom/product/<product_id>` | 删除某产品的全部 BOM |

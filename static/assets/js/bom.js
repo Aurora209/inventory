@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122203';
-import { API_ORIGIN } from './config.js?v=2026122203';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122204';
+import { API_ORIGIN } from './config.js?v=2026122204';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -893,34 +893,22 @@ async function saveNewBom() {
   }
 
   saveAddBomButton.disabled = true;
-  let successCount = 0;
-  const failMessages = [];
   try {
-    for (const item of newBomItems) {
-      try {
-        await apiPost('/bom', {
-          product_id: productId,
-          material_id: item.materialId,
-          quantity_required: roundUpToTwoDecimals(item.quantityRequired),
-          unit_price: Number(item.materialPrice || 0),
-          unit: item.unit
-        }, '创建BOM项失败');
-        successCount += 1;
-      } catch (itemError) {
-        failMessages.push(`添加物料 ${item.materialName || item.materialId} 时出错: ${itemError.message || itemError}`);
-      }
-    }
-
-    if (successCount === newBomItems.length) {
-      await loadBomList();
-      closeAddBomModal();
-      await openDetails(productId, 'edit');
-      setMessage(messageEl, `成功添加 ${successCount} 个物料项`, 'ok');
-    } else {
-      await loadBomList();
-      const failCount = newBomItems.length - successCount;
-      setMessage(addBomMessageEl, `成功添加 ${successCount} 个物料项，${failCount} 个失败。${failMessages[0] || ''}`, 'error');
-    }
+    // 单事务批量创建：任一项失败整批回滚，不留半成品 BOM
+    await apiPost('/bom/batch', {
+      product_id: productId,
+      items: newBomItems.map(item => ({
+        material_id: item.materialId,
+        quantity_required: roundUpToTwoDecimals(item.quantityRequired),
+        unit: item.unit
+      }))
+    }, '创建BOM失败');
+    await loadBomList();
+    closeAddBomModal();
+    await openDetails(productId, 'edit');
+    setMessage(messageEl, `成功添加 ${newBomItems.length} 个物料项`, 'ok');
+  } catch (error) {
+    setMessage(addBomMessageEl, error.message || '创建BOM失败', 'error');
   } finally {
     saveAddBomButton.disabled = false;
   }

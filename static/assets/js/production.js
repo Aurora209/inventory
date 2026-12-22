@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122203';
-import { API_ORIGIN } from './config.js?v=2026122203';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122204';
+import { API_ORIGIN } from './config.js?v=2026122204';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -617,15 +617,6 @@ calculatorProductSelect?.addEventListener('change', async () => {
   }
 });
 
-// 打印分组过滤切换
-document.querySelectorAll('#print-filter-raw, #print-filter-packaging, #print-filter-label').forEach(cb => {
-  cb.addEventListener('change', () => {
-    if (lastCalculatedItems.length > 0) {
-      // 不刷新表格，只在打印时应用过滤
-    }
-  });
-});
-
 calculateButton?.addEventListener('click', calculateRequirements);
 printRequirementsButton?.addEventListener('click', printRequirements);
 resetCalculatorButton?.addEventListener('click', resetCalculator);
@@ -638,28 +629,6 @@ calculatorQuantityInput?.addEventListener('change', async () => {
 });
 loadPlansButton?.addEventListener('click', loadPlans);
 planStatusSelect?.addEventListener('change', loadPlans);
-// 新建生产计划弹窗：选择产品后自动填充物料需求预览
-let planMaterialPreview = null;
-
-newPlanProductSelect?.addEventListener('change', async () => {
-  const productId = Number(newPlanProductSelect.value);
-  if (!productId) {
-    planMaterialPreview = null;
-    return;
-  }
-  try {
-    const data = await fetchJsonByUrl(`${API_ORIGIN}/api/bom?product_id=${productId}&expand=true`, '获取 BOM 失败');
-    const items = (data?.data?.items || []).map(normalizeBomItem);
-    planMaterialPreview = items;
-    const qty = Number(newPlanQuantity.value) || 1;
-    const totalCost = items.reduce((sum, item) => sum + Number(item.itemCost || 0) * qty, 0);
-    console.log(`[生产计划] 产品 "${newPlanProductSelect.selectedOptions[0]?.textContent}" 物料需求: ${items.length} 项, 总成本 ¥${totalCost.toFixed(2)}`);
-  } catch (err) {
-    planMaterialPreview = null;
-    console.warn('[生产计划] 自动计算物料失败:', err.message);
-  }
-});
-
 createPlanButton?.addEventListener('click', createPlan);
 openCreatePlanButton?.addEventListener('click', openCreatePlanModal);
 emptyCreatePlanButton?.addEventListener('click', openCreatePlanModal);
