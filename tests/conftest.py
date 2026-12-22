@@ -11,6 +11,9 @@ import sys
 _TEST_DB = os.path.join(tempfile.mkdtemp(prefix='inventory_test_'), 'test_inventory.db')
 os.environ['FLASK_CONFIG'] = 'testing'
 os.environ['INVENTORY_TEST_DATABASE_PATH'] = _TEST_DB
+# 备份目录也指向测试环境，避免测试写入真实 data/backups
+_TEST_DATA_DIR = os.path.dirname(_TEST_DB)
+os.environ['INVENTORY_DATA_DIR'] = _TEST_DATA_DIR
 
 # 确保项目根目录在 sys.path 中
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

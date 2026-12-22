@@ -98,24 +98,16 @@ def get_recent_transactions():
         type_filter = transaction_type if transaction_type and transaction_type != 'all' else None
         transactions = Transaction.get_recent(limit, category_filter, type_filter)
 
-        # 调整数据格式以匹配前端期望
+        # 调整数据格式以匹配前端期望（产品信息已在 get_recent 中 JOIN，无需逐条查询）
         formatted_transactions = []
         for transaction in transactions:
-            # 获取产品信息
-            product = None
-            try:
-                if transaction.get('product_id'):
-                    product = Product.get_by_id(transaction['product_id'])
-            except Exception as e:
-                logger.warning("获取产品信息失败 (产品ID: %s): %s", transaction.get('product_id'), e)
-            
             current_type = transaction.get('transaction_type', '')
 
             formatted_transaction = {
                 'id': transaction.get('id', 0),
-                'product_name': product.get('name', '未知产品') if product else transaction.get('product_name', '未知产品'),
-                'category_id': transaction.get('category_id') or (product.get('category_id') if product else None),
-                'category_name': transaction.get('category_name') or (product.get('category_name', '') if product else ''),
+                'product_name': transaction.get('product_name', '未知产品') or '未知产品',
+                'category_id': transaction.get('category_id'),
+                'category_name': transaction.get('category_name', ''),
                 'transaction_type': current_type,
                 'quantity': transaction.get('quantity', 0),
                 'transaction_date': transaction.get('transaction_date', '')

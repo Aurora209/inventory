@@ -514,26 +514,22 @@ class OrderService:
 
     @staticmethod
     def get_order_statistics() -> Dict[str, Any]:
-        """获取订单统计信息"""
-        all_orders = Order.get_all()
-
-        stats = {
-            'total_orders': len(all_orders),
-            'by_type': {'purchase': 0, 'sales': 0},
-            'by_status': {'pending': 0, 'completed': 0, 'cancelled': 0},
-            'amounts': {'total': 0.0, 'purchase': 0.0, 'sales': 0.0}
+        """获取订单统计信息（SQL 聚合，不再全量加载订单）"""
+        raw = Order.get_statistics()
+        return {
+            'total_orders': raw['total_orders'],
+            'by_type': {'purchase': raw['purchase_orders'], 'sales': raw['sales_orders']},
+            'by_status': {
+                'pending': raw['pending_orders'],
+                'completed': raw['completed_orders'],
+                'cancelled': raw['cancelled_orders']
+            },
+            'amounts': {
+                'total': raw['total_amount'],
+                'purchase': raw['purchase_amount'],
+                'sales': raw['sales_amount']
+            }
         }
-
-        for order in all_orders:
-            order_type = order['order_type']
-            status = order['status']
-            amount = float(order.get('total_amount', 0))
-            stats['by_type'][order_type] = stats['by_type'].get(order_type, 0) + 1
-            stats['by_status'][status] = stats['by_status'].get(status, 0) + 1
-            stats['amounts']['total'] += amount
-            stats['amounts'][order_type] += amount
-
-        return stats
 
     @staticmethod
     def export_orders_to_dict(orders: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

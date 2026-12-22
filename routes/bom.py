@@ -56,9 +56,21 @@ def get_bom():
                 message='获取BOM成功'
             )
         else:
-            # 获取所有产品的BOM信息
-            products_data = Product.get_all()
-            products = products_data.get('products', []) if isinstance(products_data, dict) else products_data
+            # 获取所有产品的BOM信息（全量产品，不再受分页默认值截断）
+            products = Product.execute_query(
+                '''SELECT p.id, p.sku, p.name, p.category_id, p.description,
+                        p.is_composite, p.product_type, p.updated_at,
+                        c.name as category_name, c.parent_id as category_parent_id
+                FROM products p
+                LEFT JOIN categories c ON p.category_id = c.id'''
+            )
+
+            # 非展开模式：一次性批量获取 BOM，避免逐产品 N+1
+            bom_by_product = {}
+            if not expand:
+                for item in BOM.get_all_bom_items():
+                    bom_by_product.setdefault(item['product_id'], []).append(item)
+
             result = []
             for product in products:
                 try:
@@ -70,7 +82,7 @@ def get_bom():
                     if expand:
                         bom_items = BOM.get_by_product_with_components(product_id)
                     else:
-                        bom_items = BOM.get_by_product(product_id)
+                        bom_items = bom_by_product.get(product_id, [])
                     # 计算总成本（基于物料项的小计）
                     total_cost = sum(float(item.get('item_cost', 0)) for item in bom_items)
                     

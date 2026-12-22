@@ -217,48 +217,10 @@ def cancel_order(order_id):
 @orders_bp.route('/orders/stats', methods=['GET'])
 @handle_api_errors
 def get_order_stats():
-    """获取订单统计"""
+    """获取订单统计（SQL 聚合，不再全量加载订单）"""
     logger.debug("获取订单统计请求")
     
-    # 获取所有订单
-    all_orders = Order.get_all()
-    
-    # 计算统计信息
-    total_orders = len(all_orders)
-    purchase_orders = [o for o in all_orders if o['order_type'] == 'purchase']
-    sales_orders = [o for o in all_orders if o['order_type'] == 'sales']
-    
-    pending_orders = [o for o in all_orders if o['status'] == 'pending']
-    completed_orders = [o for o in all_orders if o['status'] == 'completed']
-    cancelled_orders = [o for o in all_orders if o['status'] == 'cancelled']
-    purchase_pending_orders = [o for o in purchase_orders if o['status'] == 'pending']
-    purchase_completed_orders = [o for o in purchase_orders if o['status'] == 'completed']
-    purchase_cancelled_orders = [o for o in purchase_orders if o['status'] == 'cancelled']
-    sales_pending_orders = [o for o in sales_orders if o['status'] == 'pending']
-    sales_completed_orders = [o for o in sales_orders if o['status'] == 'completed']
-    sales_cancelled_orders = [o for o in sales_orders if o['status'] == 'cancelled']
-    
-    total_amount = sum(float(o.get('total_amount', 0)) for o in all_orders)
-    purchase_amount = sum(float(o.get('total_amount', 0)) for o in purchase_orders)
-    sales_amount = sum(float(o.get('total_amount', 0)) for o in sales_orders)
-    
-    stats = {
-        'total_orders': total_orders,
-        'purchase_orders': len(purchase_orders),
-        'sales_orders': len(sales_orders),
-        'pending_orders': len(pending_orders),
-        'completed_orders': len(completed_orders),
-        'cancelled_orders': len(cancelled_orders),
-        'purchase_pending_orders': len(purchase_pending_orders),
-        'purchase_completed_orders': len(purchase_completed_orders),
-        'purchase_cancelled_orders': len(purchase_cancelled_orders),
-        'sales_pending_orders': len(sales_pending_orders),
-        'sales_completed_orders': len(sales_completed_orders),
-        'sales_cancelled_orders': len(sales_cancelled_orders),
-        'total_amount': float(total_amount),
-        'purchase_amount': float(purchase_amount),
-        'sales_amount': float(sales_amount)
-    }
+    stats = Order.get_statistics()
     
     return APIResponse.success(
         data=stats,
