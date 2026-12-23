@@ -68,3 +68,33 @@
     padding: 14px;
   }
 }
+
+/* 订单详情：头部摘要 + 紧凑元信息 + 明细表尾汇总 */
+.order-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  margin-bottom: 14px;
+}
+.order-detail-number { font-size: 1.15rem; font-weight: 700; word-break: break-all; }
+.order-detail-sub { color: var(--secondary-color, #64748b); font-size: 0.9rem; margin-top: 2px; }
+.order-detail-side { text-align: right; flex-shrink: 0; }
+.order-detail-total { font-size: 1.3rem; font-weight: 700; margin-top: 6px; }
+.order-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 24px;
+  margin: 0 0 16px;
+}
+.order-detail-meta dt { color: var(--secondary-color, #64748b); font-size: 0.82rem; margin-bottom: 2px; }
+.order-detail-meta dd { margin: 0; font-weight: 500; word-break: break-word; }
+.order-detail-table .num { text-align: right; }
+.order-detail-table tfoot td { color: var(--secondary-color, #64748b); }
+.order-detail-table tfoot .order-detail-grand td {
+  color: inherit;
+  font-weight: 700;
+  border-top: 2px solid var(--border-color, #e5e7eb);
+}

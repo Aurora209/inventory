@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122209';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122210';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -395,27 +395,44 @@ function renderOrderDetail(order) {
   currentOrder = order;
   const items = Array.isArray(order.items) ? order.items : [];
   const labels = getDetailLabels();
+  const total = calculateDisplayOrderTotal(order, items);
+  const shipping = Number(order.shipping_cost || 0);
+  const subtotal = items.reduce((sum, it) => sum + getDisplayItemAmount(it), 0);
+  // 只展示有值的字段，避免一排「-」占位卡片
+  const metaFields = [
+    [labels.counterpart, order.customer_supplier],
+    ['订单日期', order.order_date],
+    [labels.seller, order.seller_name],
+    [labels.sellerPhone, order.seller_phone],
+    [labels.sellerAddress, order.seller_address],
+    [labels.taxNo, order.seller_taxNo],
+    [labels.note, order.notes]
+  ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '');
   orderDetailContent.innerHTML = `
-    <div class="grid two-col">
-      <article class="card"><strong>订单号</strong><p>${escapeHtml(order.order_number || '')}</p></article>
-      <article class="card"><strong>${labels.counterpart}</strong><p>${escapeHtml(order.customer_supplier || '')}</p></article>
-      <article class="card"><strong>订单类型</strong><p>${typeLabel}订单</p></article>
-      <article class="card"><strong>${labels.process}</strong><p>${getStatusText(order.status)}</p></article>
-      <article class="card"><strong>订单日期</strong><p>${escapeHtml(order.order_date || '')}</p></article>
-      <article class="card"><strong>总金额</strong><p>${formatCurrency(calculateDisplayOrderTotal(order, items))}</p></article>
-      <article class="card"><strong>${labels.shipping}</strong><p>${formatCurrency(order.shipping_cost ?? 0)}</p></article>
-      <article class="card"><strong>${labels.seller}</strong><p>${escapeHtml(order.seller_name || '-')}</p></article>
-      <article class="card"><strong>${labels.sellerPhone}</strong><p>${escapeHtml(order.seller_phone || '-')}</p></article>
-      <article class="card"><strong>${labels.sellerAddress}</strong><p>${escapeHtml(order.seller_address || '-')}</p></article>
-      <article class="card"><strong>${labels.taxNo}</strong><p>${escapeHtml(order.seller_taxNo || '-')}</p></article>
-      <article class="card"><strong>${labels.note}</strong><p>${escapeHtml(order.notes || '-')}</p></article>
+    <div class="order-detail-head">
+      <div>
+        <div class="order-detail-number">${escapeHtml(order.order_number || '')}</div>
+        <div class="order-detail-sub">${typeLabel}订单 · ${escapeHtml(order.order_date || '')}</div>
+      </div>
+      <div class="order-detail-side">
+        <span class="status-badge status-${escapeHtml(order.status || '')}">${getStatusText(order.status)}</span>
+        <div class="order-detail-total">${formatCurrency(total)}</div>
+      </div>
     </div>
-    <div class="table-wrap" style="margin-top:16px;">
-      <table class="table">
-        <thead><tr><th>#</th><th>描述</th><th>数量</th><th>单价</th><th>金额</th></tr></thead>
+    <dl class="order-detail-meta">
+      ${metaFields.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}
+    </dl>
+    <div class="table-wrap">
+      <table class="data-table order-detail-table">
+        <thead><tr><th>#</th><th>描述</th><th class="num">数量</th><th class="num">单价</th><th class="num">金额</th></tr></thead>
         <tbody>
-          ${items.map((it, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtml(it.description || it.product_name || '未命名商品')}</td><td>${formatQuantityWithUnit(it)}</td><td>${formatCurrency(it.unit_price ?? 0)}</td><td>${formatCurrency(getDisplayItemAmount(it))}</td></tr>`).join('')}
+          ${items.map((it, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtml(it.description || it.product_name || '未命名商品')}</td><td class="num">${formatQuantityWithUnit(it)}</td><td class="num">${formatCurrency(it.unit_price ?? 0)}</td><td class="num">${formatCurrency(getDisplayItemAmount(it))}</td></tr>`).join('')}
         </tbody>
+        <tfoot>
+          <tr><td colspan="4" class="num">小计</td><td class="num">${formatCurrency(subtotal)}</td></tr>
+          <tr><td colspan="4" class="num">${labels.shipping}</td><td class="num">${formatCurrency(shipping)}</td></tr>
+          <tr class="order-detail-grand"><td colspan="4" class="num">总金额</td><td class="num">${formatCurrency(total)}</td></tr>
+        </tfoot>
       </table>
     </div>
   `;
