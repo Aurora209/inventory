@@ -869,3 +869,13 @@ code {
 .audit-pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; padding: 12px 4px; }
 
 .nav-menu-toggle { display: none !important; }
+/* 导航下拉按钮与链接同款：默认透明底，悬停/展开才变蓝（覆盖 polish 的 button 蓝底） */
+.main-nav .dropdown-toggle {
+  background: transparent !important;
+  color: var(--text-color) !important;
+}
+.main-nav .dropdown-toggle:hover,
+.main-nav .dropdown-toggle[aria-expanded="true"] {
+  background-color: var(--primary-color) !important;
+  color: #fff !important;
+}
