@@ -622,3 +622,16 @@ def test_linked_material_shares_stock(client):
                       json={'produced_quantity': 10, 'status': 'completed'})
     assert resp.status_code == 200, resp.get_json()
     assert _quantity(client, master) == 80
+
+
+def test_bom_cost_uses_linked_material_price(client):
+    """关联物料 BOM 成本引用主/别名中非零价格，不再 ¥0。"""
+    master = _create_product(client, _sku('LPRICE'), '辣椒片价', quantity=100, price=0)
+    alias = _create_product(client, _sku('LPRICEA'), '辣椒价', quantity=0, price=0.02)
+    assert client.put(f'/api/products/{alias}',
+                      json={'linked_product_id': master}).status_code == 200
+    fin = _create_product(client, _sku('LPRICEF'), '关联价成品', quantity=0)
+    assert client.post('/api/bom', json={'product_id': fin, 'material_id': master,
+                                         'quantity_required': 18.16, 'unit': 'g'}).status_code == 201
+    items = client.get(f'/api/bom?product_id={fin}').get_json()['data']['items']
+    assert items and abs(float(items[0]['material_price']) - 0.02) < 1e-9

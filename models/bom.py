@@ -80,7 +80,10 @@ class BOM(BaseModel):
                    mc.parent_id as material_category_parent_id,
                    m.product_type as material_product_type,
                    m.non_stock as material_non_stock,
-                   m.price as material_price,
+                   COALESCE(NULLIF(m.price,0),
+                     (SELECT price FROM products WHERE id = m.linked_product_id),
+                     (SELECT price FROM products WHERE linked_product_id = m.id LIMIT 1),
+                     m.price) as material_price,
                    m.quantity as current_stock,
                    m.unit as material_unit
             FROM bom b
@@ -261,7 +264,10 @@ class BOM(BaseModel):
                    mc.name as material_category_name,
                    mc.parent_id as material_category_parent_id,
                    m.product_type as material_product_type,
-                   m.price as material_price,
+                   COALESCE(NULLIF(m.price,0),
+                     (SELECT price FROM products WHERE id = m.linked_product_id),
+                     (SELECT price FROM products WHERE linked_product_id = m.id LIMIT 1),
+                     m.price) as material_price,
                    m.quantity as current_stock,
                    m.unit as material_unit
             FROM bom b
