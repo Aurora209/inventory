@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122211';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122212';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 
@@ -217,15 +217,19 @@ function fitTextToSingleLine(root = document) {
     if (!el.dataset.baseFontSize) el.dataset.baseFontSize = String(baseSize);
     let size = parseFloat(el.dataset.baseFontSize);
     el.style.fontSize = `${size}px`;
-    // scrollWidth 含左右 padding，与 clientWidth 直接比会永远超宽、
-    // 把字号一路缩到下限；改测文本本身宽度 vs 可用内容宽
+    // 用 canvas 按当前字体测文本宽，按比例一次算出目标字号；
+    // scrollWidth/Range 在 td 上含 padding 或整格宽，会误判超宽缩到下限
     const available = el.clientWidth
       - parseFloat(computed.paddingLeft || 0)
       - parseFloat(computed.paddingRight || 0);
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    while (range.getBoundingClientRect().width > available + FIT_SAFETY_PX && size > 8) {
-      size -= 0.2;
+    if (available <= 0) return;
+    const canvas = fitTextToSingleLine._canvas
+      || (fitTextToSingleLine._canvas = document.createElement('canvas'));
+    const ctx = canvas.getContext('2d');
+    ctx.font = `${computed.fontWeight} ${size}px ${computed.fontFamily}`;
+    const textWidth = ctx.measureText(el.textContent.trim()).width;
+    if (textWidth > available + FIT_SAFETY_PX) {
+      size = Math.max(8, Math.floor(size * available / textWidth * 10) / 10);
       el.style.fontSize = `${size}px`;
     }
   });
