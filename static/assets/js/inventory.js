@@ -1,4 +1,4 @@
-import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122234';
+import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122235';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('inventory');
 

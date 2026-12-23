@@ -25,18 +25,11 @@ if __name__ == '__main__':
     setup_logging(debug=debug_mode)
 
     logger: Logger = getLogger(__name__)
-    logger.info("=== 开始启动Flask应用 ===")
-    logger.info("当前工作目录: %s", os.getcwd())
 
     try:
-        logger.info("正在创建Flask应用实例...")
         flask_app = app
 
-        logger.info("=== Flask应用创建成功 ===")
-        logger.info("应用名称: %s", flask_app.name)
-        logger.info("调试模式: %s", flask_app.config['DEBUG'])
         logger.info("数据库文件位置: %s", flask_app.config['DATABASE_PATH'])
-        logger.info("API前缀: %s", flask_app.config.get('API_PREFIX', '/api'))
 
         host = os.environ.get('FLASK_RUN_HOST', '0.0.0.0')
         port = int(os.environ.get('FLASK_RUN_PORT', '5001'))
@@ -55,8 +48,6 @@ if __name__ == '__main__':
         if not route_count:
             logger.warning("  警告: 没有找到任何路由!")
 
-        logger.info("=" * 50)
-        logger.info("按 Ctrl+C 停止服务")
         flask_app.run(host=host, port=port, debug=flask_app.config['DEBUG'], use_reloader=False)
 
     except ImportError as e:
