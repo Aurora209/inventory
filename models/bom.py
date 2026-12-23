@@ -19,6 +19,11 @@ class BOM(BaseModel):
             has_unit_column = any((column.get('name') == 'unit') for column in columns) if columns else False
             
             # 如果没有unit字段，则添加该字段
+            if not any((c.get('name') == 'cost_only') for c in (columns or [])):
+                try:
+                    cls.execute_query("ALTER TABLE bom ADD COLUMN cost_only BOOLEAN DEFAULT FALSE")
+                except Exception:
+                    pass
             if not has_unit_column:
                 try:
                     alter_query = "ALTER TABLE bom ADD COLUMN unit TEXT DEFAULT '个'"
@@ -35,6 +40,7 @@ class BOM(BaseModel):
                     material_id INTEGER NOT NULL,
                     quantity_required DECIMAL(10,3) NOT NULL,
                     unit TEXT DEFAULT '个',
+                    cost_only BOOLEAN DEFAULT FALSE,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (product_id) REFERENCES products (id),
@@ -169,7 +175,8 @@ class BOM(BaseModel):
                             'material_unit': sub_item.get('material_unit', '个'),
                             'unit': sub_item['unit'],
                             'current_stock': sub_item.get('current_stock', 0),
-                            'material_non_stock': sub_item.get('material_non_stock')
+                            'material_non_stock': sub_item.get('material_non_stock'),
+                            'cost_only': sub_item.get('cost_only')
                         }
             else:
                 key = (material['material_id'], material.get('unit', '个'))
@@ -192,7 +199,8 @@ class BOM(BaseModel):
                         'material_unit': material.get('material_unit', '个'),
                         'unit': material['unit'],
                         'current_stock': material.get('current_stock', 0),
-                        'material_non_stock': material.get('material_non_stock')
+                        'material_non_stock': material.get('material_non_stock'),
+                        'cost_only': material.get('cost_only')
                     }
 
         processed_products.discard(product_id)
@@ -310,7 +318,7 @@ class BOM(BaseModel):
         return False
 
     @classmethod
-    def create(cls, product_id, material_id, quantity_required, unit='个'):
+    def create(cls, product_id, material_id, quantity_required, unit='个', cost_only=False):
         """创建BOM项"""
         # 检查是否已存在相同的BOM项
         existing = cls.execute_query(
@@ -331,8 +339,8 @@ class BOM(BaseModel):
         # 使用事务确保数据一致性
         with cls.get_db_connection() as conn:
             try:
-                query = 'INSERT INTO bom (product_id, material_id, quantity_required, unit) VALUES (?, ?, ?, ?)'
-                conn.execute(query, (product_id, material_id, quantity_required, unit))
+                query = 'INSERT INTO bom (product_id, material_id, quantity_required, unit, cost_only) VALUES (?, ?, ?, ?, ?)'
+                conn.execute(query, (product_id, material_id, quantity_required, unit, 1 if cost_only else 0))
                 conn.commit()
                 
                 # 获取新创建的BOM项ID并返回完整信息
@@ -383,10 +391,11 @@ class BOM(BaseModel):
                     if existing:
                         raise ValueError('该物料已存在于BOM中')
                     cursor = conn.execute(
-                        'INSERT INTO bom (product_id, material_id, quantity_required, unit) '
-                        'VALUES (?, ?, ?, ?)',
+                        'INSERT INTO bom (product_id, material_id, quantity_required, unit, cost_only) '
+                        'VALUES (?, ?, ?, ?, ?)',
                         (product_id, item['material_id'],
-                         item['quantity_required'], item.get('unit') or '个'),
+                         item['quantity_required'], item.get('unit') or '个',
+                         1 if item.get('cost_only') else 0),
                     )
                     created_ids.append(cursor.lastrowid)
                 conn.commit()
@@ -396,15 +405,20 @@ class BOM(BaseModel):
         return [cls.get_by_id(bom_id) for bom_id in created_ids]
 
     @classmethod
-    def update(cls, bom_id, quantity_required):
+    def update(cls, bom_id, quantity_required, cost_only=None):
         """更新BOM项"""
         # 检查BOM项是否存在
         existing = cls.get_by_id(bom_id)
         if not existing:
             raise ValueError('BOM项不存在')
         
-        query = 'UPDATE bom SET quantity_required = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-        cls.execute_update(query, (quantity_required, bom_id))
+        if cost_only is None:
+            query = 'UPDATE bom SET quantity_required = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+            cls.execute_update(query, (quantity_required, bom_id))
+        else:
+            query = ('UPDATE bom SET quantity_required = ?, cost_only = ?, '
+                     'updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+            cls.execute_update(query, (quantity_required, 1 if cost_only else 0, bom_id))
         return cls.get_by_id(bom_id)
     
     @classmethod

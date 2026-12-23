@@ -171,6 +171,10 @@
             </label>
             <label class="product-edit-field product-edit-full">
               <span>产品描述</span>
+              <span>装箱纸箱（销售出库按箱扣减）</span>
+              <select id="edit-box-select"><option value="">不绑定纸箱</option></select>
+              <span>每箱数量</span>
+              <input class="input" id="edit-units-per-box" type="number" min="0" step="any" placeholder="如 24" />
               <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="edit-non-stock" /> 非库存物料（只计 BOM 成本，不扣库存）</label>
               <textarea class="input" id="edit-description" placeholder="输入产品描述（可选）"></textarea>
             </label>
@@ -188,6 +192,6 @@
 
   {% include 'partials/footer.html' %}
 
-  <script type="module" src="/static/assets/js/products.js?v=2026122246"></script>
+  <script type="module" src="/static/assets/js/products.js?v=2026122248"></script>
 </body>
 </html>

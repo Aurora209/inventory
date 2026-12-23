@@ -568,3 +568,40 @@ def test_production_loss_edit_delete(client):
     assert client.delete(f"/api/production/{plan['id']}/loss/{txn}").status_code == 200
     assert client.get(f'/api/products/{mat}').get_json()['data']['quantity'] == 50
     assert client.get(f"/api/production/{plan['id']}/loss").get_json()['data'] == []
+
+
+def test_sales_deducts_packing_boxes(client):
+    """销售出库按箱扣纸箱：ceil(数量/每箱)，取消订单回补。"""
+    box = _create_product(client, _sku('BOX'), '纸箱', quantity=10)
+    fin = _create_product(client, _sku('BOXF'), '装箱成品', quantity=100)
+    resp = client.put(f'/api/products/{fin}', json={'box_product_id': box, 'units_per_box': 24})
+    assert resp.status_code == 200, resp.get_json()
+    oid = _create_order(client, 'sales', [{'product_id': fin, 'description': '装箱成品',
+                                           'quantity': 50, 'unit_price': 10}])
+    assert client.post(f'/api/orders/{oid}/complete').status_code == 200
+    assert _quantity(client, fin) == 50
+    assert _quantity(client, box) == 7  # ceil(50/24)=3 箱
+    # 纸箱不足整单拒绝
+    oid2 = _create_order(client, 'sales', [{'product_id': fin, 'description': '装箱成品',
+                                            'quantity': 50, 'unit_price': 10, 'units_per_box': 2}])
+    # 每箱 2 时需 25 箱 > 7，拒绝且成品不扣
+    assert client.post(f'/api/orders/{oid2}/complete').status_code in (400, 409, 422)
+    assert _quantity(client, fin) == 50
+
+
+def test_bom_cost_only_carton_not_deducted_in_production(client):
+    """纸箱进 BOM 仅计成本：生产不扣纸箱，成品成本含纸箱分摊。"""
+    box = _create_product(client, _sku('CBOX'), '成本纸箱', quantity=10, price=2.4)
+    fin = _create_product(client, _sku('CBOXF'), '成本成品', quantity=0)
+    resp = client.post('/api/bom', json={'product_id': fin, 'material_id': box,
+                                         'quantity_required': 0.0417, 'unit': '个', 'cost_only': True})
+    assert resp.status_code == 201, resp.get_json()
+    plan = client.post('/api/production', json={'product_id': fin, 'quantity': 24,
+                                                'scheduled_date': '2026-12-23'}).get_json()['data']
+    resp = client.put(f"/api/production/{plan['id']}",
+                      json={'produced_quantity': 24, 'status': 'completed'})
+    assert resp.status_code == 200, resp.get_json()
+    assert _quantity(client, box) == 10  # 生产不扣纸箱
+    prod = client.get(f'/api/products/{fin}').get_json()['data']
+    assert prod['quantity'] == 24
+    assert abs(prod['price'] - 0.0417 * 2.4) < 0.01  # 成本含纸箱分摊

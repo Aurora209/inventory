@@ -50,6 +50,10 @@ class Product(BaseModel):
             cls.execute_query("ALTER TABLE products ADD COLUMN non_stock BOOLEAN DEFAULT FALSE")
         if not any((c.get('name') == 'sample_quantity') for c in (columns or [])):
             cls.execute_query("ALTER TABLE products ADD COLUMN sample_quantity REAL DEFAULT 0")
+        if not any((c.get('name') == 'box_product_id') for c in (columns or [])):
+            cls.execute_query("ALTER TABLE products ADD COLUMN box_product_id INTEGER")
+        if not any((c.get('name') == 'units_per_box') for c in (columns or [])):
+            cls.execute_query("ALTER TABLE products ADD COLUMN units_per_box REAL DEFAULT 0")
         if not any((c.get('name') == 'archived') for c in (columns or [])):
             cls.execute_query("ALTER TABLE products ADD COLUMN archived BOOLEAN DEFAULT FALSE")
         
@@ -188,7 +192,9 @@ class Product(BaseModel):
         product_type: str = 'finished',
         legacy_quantity: float = 0,
         non_stock: bool = False,
-        sample_quantity: float = 0
+        sample_quantity: float = 0,
+        box_product_id=None,
+        units_per_box: float = 0
     ) -> Dict[str, Any]:
         """创建产品"""
         logger.info("创建产品: sku=%s, name=%s", sku, name)
@@ -208,7 +214,9 @@ class Product(BaseModel):
             'product_type': product_type,
             'legacy_quantity': legacy_quantity,
             'non_stock': non_stock,
-            'sample_quantity': sample_quantity
+            'sample_quantity': sample_quantity,
+            'box_product_id': box_product_id,
+            'units_per_box': units_per_box
         }
         
         validated_data = ProductValidator.validate_create_data(data)

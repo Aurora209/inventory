@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122246';
-import { API_ORIGIN } from './config.js?v=2026122246';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122248';
+import { API_ORIGIN } from './config.js?v=2026122248';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -689,7 +689,7 @@ function convertQuantity(value, fromUnit = '', toUnit = '') {
 
 function roundUpToTwoDecimals(value) {
   const numericValue = Number(value || 0);
-  return Math.ceil((numericValue - Number.EPSILON) * 100) / 100;
+  return Math.ceil((numericValue - Number.EPSILON) * 10000) / 10000;
 }
 
 function formatNumber(value) {
@@ -860,7 +860,8 @@ function addNewBomTempItem() {
     quantityRequired,
     calculationText,
     unit,
-    materialPrice
+    materialPrice,
+    costOnly: Boolean(document.getElementById('add-bom-cost-only')?.checked)
   });
   if (addBomMaterialCategorySelect) addBomMaterialCategorySelect.value = String(material.category_id || '');
   renderMaterialProductOptions(addBomMaterialSelect, addBomMaterialCategorySelect?.value, '请选择物料');
@@ -899,7 +900,8 @@ async function saveNewBom() {
       items: newBomItems.map(item => ({
         material_id: item.materialId,
         quantity_required: roundUpToTwoDecimals(item.quantityRequired),
-        unit: item.unit
+        unit: item.unit,
+        cost_only: Boolean(item.costOnly)
       }))
     }, '创建BOM失败');
     await loadBomList();
@@ -922,7 +924,7 @@ async function addBomItem() {
     if (!productId || !materialId || !quantityRequired) {
       throw new Error('请填写完整的成品、物料和用量');
     }
-    await apiPost('/bom', { product_id: productId, material_id: materialId, quantity_required: quantityRequired, unit }, '新增 BOM 项失败');
+    await apiPost('/bom', { product_id: productId, material_id: materialId, quantity_required: quantityRequired, unit, cost_only: Boolean(document.getElementById('bom-cost-only')?.checked) }, '新增 BOM 项失败');
     quantityInput.value = '';
     unitInput.value = '';
     materialSelect.value = '';

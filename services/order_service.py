@@ -267,6 +267,39 @@ class OrderTransactionCreator:
             else:
                 for pool, qty in stock_pools.deduct(conn, product_id, quantity):
                     _insert_tx(pool, qty)
+                # 纸箱按箱扣减：产品绑定的纸箱，箱数=ceil(数量/每箱数量)
+                prod = conn.execute(
+                    'SELECT box_product_id, COALESCE(units_per_box,0) AS units_per_box FROM products WHERE id = ?',
+                    (product_id,)).fetchone()
+                if prod and prod['box_product_id']:
+                    per_box = float(item.get('units_per_box') or 0)
+                    if per_box <= 1:
+                        per_box = float(prod['units_per_box'] or 0)
+                    if per_box > 0:
+                        import math
+                        boxes = math.ceil(quantity / per_box)
+                        box_id = int(prod['box_product_id'])
+                        brow = conn.execute(
+                            'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, price '
+                            'FROM products WHERE id = ?', (box_id,)).fetchone()
+                        if brow is None:
+                            raise ValidationError('绑定的纸箱产品不存在，无法扣减纸箱')
+                        box_current = float(brow['quantity'] or 0) + float(brow['legacy_quantity'] or 0)
+                        if boxes > box_current + 1e-9:
+                            raise ValidationError(
+                                f"纸箱库存不足：{brow['name']}（{brow['sku']}）现有 {box_current:g} 个，"
+                                f"本单装箱需要 {boxes} 个，请先补货")
+                        for pool, qty in stock_pools.deduct(conn, box_id, boxes):
+                            conn.execute(
+                                '''INSERT INTO transactions (product_id, transaction_type, quantity, unit_price,
+                                   total_value, reference_no, customer_supplier, transaction_date, notes, pool)
+                                   VALUES (?, 'out', ?, ?, ?, ?, ?, ?, ?, ?)''',
+                                (box_id, qty, float(brow['price'] or 0), qty * float(brow['price'] or 0),
+                                 str(order.get('order_number', '')),
+                                 str(order.get('customer_supplier', '')),
+                                 datetime.now().date().isoformat(),
+                                 f"销售订单 #{order.get('order_number', '')} 装箱纸箱"
+                                 + ('（遗留库存）' if pool == 'legacy' else ''), pool))
 
         return True
 

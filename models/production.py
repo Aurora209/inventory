@@ -146,7 +146,7 @@ class ProductionPlan(BaseModel):
             qty_stock = convert_quantity(per_unit * abs(produced_delta), bom_unit, stock_unit)
             material_id = int(item['material_id'])
             entry = requirements.setdefault(material_id, {
-                'non_stock': bool(item.get('material_non_stock')),
+                'non_stock': bool(item.get('material_non_stock')) or bool(item.get('cost_only')),
                 'quantity': 0.0,
                 'name': item.get('material_name') or str(material_id),
                 'sku': item.get('material_sku') or '',

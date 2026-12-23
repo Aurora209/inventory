@@ -157,7 +157,8 @@ def create_bom_item():
             product_id=product_id,
             material_id=material_id,
             quantity_required=quantity_required,
-            unit=unit  # 保存单位
+            unit=unit,  # 保存单位
+            cost_only=bool(data.get('cost_only'))
         )
         
         return APIResponse.created(data=bom_item, message='创建BOM项成功')
@@ -186,6 +187,7 @@ def create_bom_items_batch():
                     'material_id': int(raw['material_id']),
                     'quantity_required': float(raw['quantity_required']),
                     'unit': raw.get('unit') or '个',
+                    'cost_only': bool(raw.get('cost_only')),
                 })
         except (ValueError, TypeError):
             return APIResponse.error('数据类型错误，请检查输入值', code=400, error_code='VALIDATION_ERROR')
@@ -208,7 +210,7 @@ def update_bom_item(bom_id):
         if 'quantity_required' not in data:
             return APIResponse.error('用量不能为空', code=400, error_code='VALIDATION_ERROR')
         
-        bom_item = BOM.update(bom_id, data['quantity_required'])
+        bom_item = BOM.update(bom_id, data['quantity_required'], data.get('cost_only'))
         
         # 格式化返回数据
         formatted_item = {
