@@ -73,6 +73,7 @@ class BOM(BaseModel):
                    mc.name as material_category_name,
                    mc.parent_id as material_category_parent_id,
                    m.product_type as material_product_type,
+                   m.non_stock as material_non_stock,
                    m.price as material_price,
                    m.quantity as current_stock,
                    m.unit as material_unit
@@ -167,7 +168,8 @@ class BOM(BaseModel):
                             'item_cost': item_cost,
                             'material_unit': sub_item.get('material_unit', '个'),
                             'unit': sub_item['unit'],
-                            'current_stock': sub_item.get('current_stock', 0)
+                            'current_stock': sub_item.get('current_stock', 0),
+                            'material_non_stock': sub_item.get('material_non_stock')
                         }
             else:
                 key = (material['material_id'], material.get('unit', '个'))
@@ -189,7 +191,8 @@ class BOM(BaseModel):
                         'item_cost': item_cost,
                         'material_unit': material.get('material_unit', '个'),
                         'unit': material['unit'],
-                        'current_stock': material.get('current_stock', 0)
+                        'current_stock': material.get('current_stock', 0),
+                        'material_non_stock': material.get('material_non_stock')
                     }
 
         processed_products.discard(product_id)

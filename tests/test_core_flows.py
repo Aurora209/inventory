@@ -470,3 +470,19 @@ def test_stocktake_two_pools(client):
     assert resp.status_code == 200
     prod = client.get(f'/api/products/{pid}').get_json()['data']
     assert prod['quantity'] == 9 and prod['legacy_quantity'] == 6
+
+
+def test_non_stock_material_cost_only(client):
+    """非库存物料（如纯净水）：计入 BOM 成本，生产不扣库存不校验。"""
+    water = _create_product(client, _sku('WTR'), '纯净水', quantity=0, price=1)
+    client.put(f'/api/products/{water}', json={'non_stock': True})
+    finished = _create_product(client, _sku('FIN'), '成品水', quantity=0)
+    _add_bom(client, finished, water, 0.5)
+    plan = client.post('/api/production', json={'product_id': finished, 'quantity': 10,
+                                                'scheduled_date': '2026-12-23'})
+    assert plan.status_code == 201
+    plan_id = plan.get_json()['data']['id']
+    resp = client.put(f'/api/production/{plan_id}', json={'produced_quantity': 10, 'status': 'in_progress'})
+    assert resp.status_code == 200
+    prod = client.get(f'/api/products/{finished}').get_json()['data']
+    assert prod['quantity'] == 10 and abs(prod['price'] - 0.5) < 1e-6

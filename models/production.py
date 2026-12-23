@@ -146,6 +146,7 @@ class ProductionPlan(BaseModel):
             qty_stock = convert_quantity(per_unit * abs(produced_delta), bom_unit, stock_unit)
             material_id = int(item['material_id'])
             entry = requirements.setdefault(material_id, {
+                'non_stock': bool(item.get('material_non_stock')),
                 'quantity': 0.0,
                 'name': item.get('material_name') or str(material_id),
                 'sku': item.get('material_sku') or '',
@@ -188,6 +189,8 @@ class ProductionPlan(BaseModel):
         if delta > 0:
             # 先全部校验物料库存，任一不足整次拒绝（不做部分扣减）
             for material_id, req in requirements.items():
+                if req.get('non_stock'):
+                    continue
                 row = product_row(material_id)
                 if row is None:
                     raise ValueError(f"物料 {req['name']} 不存在，无法扣减库存")
@@ -200,6 +203,8 @@ class ProductionPlan(BaseModel):
                     )
             from utils import stock as stock_pools
             for material_id, req in requirements.items():
+                if req.get('non_stock'):
+                    continue
                 row = product_row(material_id)
                 for pool, qty in stock_pools.deduct(conn, material_id, req['quantity']):
                     record(material_id, 'out', qty, float(row['price'] or 0),
@@ -243,6 +248,8 @@ class ProductionPlan(BaseModel):
             record(product_id, 'out', amount, float(row['price'] or 0),
                    f'生产计划 #{plan_id} 进度调减冲回成品')
             for material_id, req in requirements.items():
+                if req.get('non_stock'):
+                    continue
                 mrow = product_row(material_id)
                 if mrow is None:
                     continue

@@ -37,6 +37,8 @@ def _material_requirements_from_open_plans():
             continue
         requirements, _ = ProductionPlan._material_requirements(plan['product_id'], remaining)
         for material_id, req in requirements.items():
+            if req.get('non_stock'):
+                continue
             entry = aggregated.setdefault(material_id, {
                 '物料SKU': req['sku'],
                 '物料名称': req['name'],
@@ -52,13 +54,13 @@ def _material_requirements_from_open_plans():
     if aggregated:
         placeholders = ','.join(['?'] * len(aggregated))
         rows = Product.execute_query(
-            f'SELECT id, quantity, price FROM products WHERE id IN ({placeholders})',
+            f'SELECT id, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, price FROM products WHERE id IN ({placeholders})',
             tuple(aggregated.keys())
         )
         stock_by_id = {row['id']: row for row in rows}
         for material_id, entry in aggregated.items():
             row = stock_by_id.get(material_id) or {}
-            entry['当前库存'] = float(row.get('quantity') or 0)
+            entry['当前库存'] = float(row.get('quantity') or 0) + float(row.get('legacy_quantity') or 0)
             entry['采购单价'] = float(row.get('price') or 0)
             entry['缺货数量'] = max(entry['总需求数量'] - entry['当前库存'], 0)
             entry['采购金额'] = entry['缺货数量'] * entry['采购单价']

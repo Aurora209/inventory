@@ -31,6 +31,7 @@ class Product(BaseModel):
                 is_composite BOOLEAN DEFAULT FALSE,
                 product_type TEXT DEFAULT 'finished',
                 legacy_quantity REAL DEFAULT 0,
+                non_stock BOOLEAN DEFAULT FALSE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
@@ -43,6 +44,8 @@ class Product(BaseModel):
             cls.execute_query("ALTER TABLE products ADD COLUMN product_type TEXT DEFAULT 'finished'")
         if not any((c.get('name') == 'legacy_quantity') for c in (columns or [])):
             cls.execute_query("ALTER TABLE products ADD COLUMN legacy_quantity REAL DEFAULT 0")
+        if not any((c.get('name') == 'non_stock') for c in (columns or [])):
+            cls.execute_query("ALTER TABLE products ADD COLUMN non_stock BOOLEAN DEFAULT FALSE")
         
         # 创建索引
         indexes = [
@@ -176,7 +179,8 @@ class Product(BaseModel):
         description: str = '', 
         is_composite: bool = False,
         product_type: str = 'finished',
-        legacy_quantity: float = 0
+        legacy_quantity: float = 0,
+        non_stock: bool = False
     ) -> Dict[str, Any]:
         """创建产品"""
         logger.info("创建产品: sku=%s, name=%s", sku, name)
@@ -194,7 +198,8 @@ class Product(BaseModel):
             'description': description,
             'is_composite': is_composite,
             'product_type': product_type,
-            'legacy_quantity': legacy_quantity
+            'legacy_quantity': legacy_quantity,
+            'non_stock': non_stock
         }
         
         validated_data = ProductValidator.validate_create_data(data)
