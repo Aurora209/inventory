@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122248';
-import { API_ORIGIN } from './config.js?v=2026122248';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122249';
+import { API_ORIGIN } from './config.js?v=2026122249';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -678,7 +678,7 @@ function unitFactor(unit = '') {
 }
 
 function convertQuantity(value, fromUnit = '', toUnit = '') {
-  const numericValue = Number(value || 0);
+  const numericValue = parseQuantityInput(value);
   const fromFactor = unitFactor(fromUnit);
   const toFactor = unitFactor(toUnit);
   if (normalizeUnit(fromUnit).toLowerCase() === normalizeUnit(toUnit).toLowerCase() || fromFactor === undefined || toFactor === undefined) {
@@ -687,6 +687,12 @@ function convertQuantity(value, fromUnit = '', toUnit = '') {
   return (numericValue * fromFactor) / toFactor;
 }
 
+function parseQuantityInput(value) {
+  const text = String(value ?? '').trim();
+  const frac = text.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (frac) return Number(frac[1]) / Number(frac[2]);
+  return Number(text || 0);
+}
 function roundUpToTwoDecimals(value) {
   const numericValue = Number(value || 0);
   return Math.ceil((numericValue - Number.EPSILON) * 10000) / 10000;
@@ -802,7 +808,7 @@ function addNewBomTempItem() {
   const materialId = Number(addBomMaterialSelect.value);
   const material = allProducts.find(item => Number(item.id) === materialId);
   const productId = Number(addBomProductSelect.value);
-  const inputValue = Number(addBomMaterialQuantity.value);
+  const inputValue = parseQuantityInput(addBomMaterialQuantity.value);
   if (!productId) {
     setMessage(addBomMessageEl, '请先选择成品', 'error');
     return;
@@ -915,6 +921,15 @@ async function saveNewBom() {
   }
 }
 
+materialSelect?.addEventListener('change', () => {
+  const boxId = Number(selectedProduct?.box_product_id || 0);
+  const perBox = Number(selectedProduct?.units_per_box || 0);
+  if (boxId && perBox > 0 && Number(materialSelect.value) === boxId) {
+    quantityInput.value = `1/${perBox}`;
+    const cb = document.getElementById('bom-cost-only');
+    if (cb) cb.checked = true;
+  }
+});
 async function addBomItem() {
   try {
     const productId = Number(productSelect.value || selectedProduct?.id);

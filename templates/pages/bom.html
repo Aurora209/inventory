@@ -105,7 +105,7 @@
               <label class="add-bom-field">
                 <span>配比百分比 / 每份用量 *</span>
                 <label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="add-bom-cost-only" /> 仅计成本不扣库存（如纸箱）</label>
-                <input class="input" id="add-bom-material-quantity" type="number" min="0.001" step="0.001" value="1" placeholder="主原材料填百分比，如 12.5；包装/辅材填每份用量" />
+                <input class="input" id="add-bom-material-quantity" type="text" inputmode="decimal" value="1" placeholder="主原材料填百分比，如 12.5；包装/辅材填每份用量" />
               </label>
               <label class="add-bom-field">
                 <span>单价</span>
@@ -156,7 +156,7 @@
               <select id="material-select"><option value="">请先选择分类</option></select>
             </div>
             <label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="bom-cost-only" /> 仅计成本不扣库存（如纸箱）</label>
-            <input class="input" id="quantity-input" type="number" min="0.001" step="0.001" placeholder="单位用量" />
+            <input class="input" id="quantity-input" type="text" inputmode="decimal" placeholder="单位用量，可填分数如 1/24" />
             <input class="input" id="unit-input" type="text" placeholder="单位，如 个 / g / ml" />
             <button type="button" id="add-item-button" class="btn btn-primary">新增 BOM 项</button>
           </div>
@@ -166,6 +166,6 @@
     </div>
   </main>
   {% include 'partials/footer.html' %}
-  <script type="module" src="/static/assets/js/bom.js?v=2026122248"></script>
+  <script type="module" src="/static/assets/js/bom.js?v=2026122249"></script>
 </body>
 </html>

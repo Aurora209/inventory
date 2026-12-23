@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122248';
-import { API_ORIGIN } from './config.js?v=2026122248';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122249';
+import { API_ORIGIN } from './config.js?v=2026122249';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
