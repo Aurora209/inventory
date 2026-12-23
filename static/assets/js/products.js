@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122225';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122227';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -65,7 +65,11 @@ function getCategoryPath(categoryId, fallback = '-') {
 function getProductStatus(item) {
   const quantity = Number(item.quantity ?? 0) + Number(item.legacy_quantity ?? 0);
   const minStock = Number(item.min_stock ?? 0);
-  if (quantity === 0) return { label: '缺货', className: 'danger' };
+  if (quantity === 0) {
+    return Number(item.sample_quantity ?? 0) > 0
+      ? { label: '样品', className: 'warning' }
+      : { label: '缺货', className: 'danger' };
+  }
   if (minStock > 0 && quantity <= minStock) return { label: '低库存', className: 'warning' };
   return { label: '正常', className: 'ok' };
 }
@@ -270,21 +274,9 @@ async function loadProducts(page = currentPage) {
     });
 
     document.querySelectorAll('.convert-pool-btn').forEach(button => {
-      button.addEventListener('click', async () => {
+      button.addEventListener('click', () => {
         const product = products.find(item => Number(item.id) === Number(button.dataset.id));
-        if (!product) return;
-        const from = prompt(`池转换（${product.sku}）：计价 ${product.quantity ?? 0} / 遗留 ${product.legacy_quantity ?? 0} / 样品 ${product.sample_quantity ?? 0}\n从哪个池转出？输入 sample / legacy / priced`, 'sample');
-        if (!from) return;
-        const to = prompt('转到哪个池？输入 sample / legacy / priced', 'priced');
-        if (!to) return;
-        const qty = prompt('转换数量', '');
-        if (!qty) return;
-        try {
-          await apiPost(`/products/${product.id}/convert-pool`,
-            { from_pool: from.trim(), to_pool: to.trim(), quantity: Number(qty) }, '池转换失败');
-          setMessage(messageEl, '池转换完成', 'ok');
-          await loadProducts();
-        } catch (error) { setMessage(messageEl, error.message, 'error'); }
+        if (product) openConvertPoolDialog(product);
       });
     });
 
@@ -379,3 +371,47 @@ document.addEventListener('keydown', (event) => {
 
 await Promise.allSettled([loadCategories(), loadProducts(1)]);
 await loadStats();
+
+// 池转换弹窗：左选转出、右选转入、填数量，一次确认
+function openConvertPoolDialog(product) {
+  document.getElementById('convert-pool-dialog')?.remove();
+  const pools = [
+    ['priced', `计价池（${product.quantity ?? 0}）`],
+    ['legacy', `遗留池（${product.legacy_quantity ?? 0}）`],
+    ['sample', `样品池（${product.sample_quantity ?? 0}）`],
+  ];
+  const options = (selected) => pools.map(([value, label]) =>
+    `<option value="${value}"${value === selected ? ' selected' : ''}>${label}</option>`).join('');
+  const dialog = document.createElement('dialog');
+  dialog.id = 'convert-pool-dialog';
+  dialog.innerHTML = `
+    <h3 style="margin:0 0 12px">池转换 · ${escapeHtml(product.sku)}</h3>
+    <div style="display:flex;align-items:center;gap:10px">
+      <label>转出<br><select id="convert-from">${options('sample')}</select></label>
+      <span aria-hidden="true" style="font-size:20px">→</span>
+      <label>转入<br><select id="convert-to">${options('priced')}</select></label>
+      <label>数量<br><input id="convert-qty" type="number" min="0" step="any" style="width:90px"></label>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+      <button type="button" class="btn btn-secondary" id="convert-cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="convert-confirm">确认转换</button>
+    </div>`;
+  document.body.appendChild(dialog);
+  dialog.querySelector('#convert-cancel').addEventListener('click', () => dialog.close());
+  dialog.querySelector('#convert-confirm').addEventListener('click', async () => {
+    const from = dialog.querySelector('#convert-from').value;
+    const to = dialog.querySelector('#convert-to').value;
+    const qty = Number(dialog.querySelector('#convert-qty').value);
+    if (from === to) { setMessage(messageEl, '转出和转入不能是同一个池', 'error'); return; }
+    if (!(qty > 0)) { setMessage(messageEl, '请输入大于 0 的数量', 'error'); return; }
+    try {
+      await apiPost(`/products/${product.id}/convert-pool`,
+        { from_pool: from, to_pool: to, quantity: qty }, '池转换失败');
+      dialog.close();
+      setMessage(messageEl, '池转换完成', 'ok');
+      await loadProducts();
+    } catch (error) { setMessage(messageEl, error.message, 'error'); }
+  });
+  dialog.showModal();
+  dialog.querySelector('#convert-qty').focus();
+}
