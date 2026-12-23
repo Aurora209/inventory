@@ -118,3 +118,56 @@ def list_production_loss(plan_id):
     except Exception as e:
         logger.exception('Error in list_production_loss: %s', e)
         return APIResponse.internal_error()
+
+
+@production_bp.route('/production/<int:plan_id>/loss/<int:txn_id>', methods=['PUT', 'DELETE'])
+def modify_production_loss(plan_id, txn_id):
+    """编辑/删除一条损耗记录，库存按差额回补或扣减（同池）。"""
+    try:
+        from utils.database import get_db_connection
+        from utils import stock as stock_pools
+        with get_db_connection() as conn:
+            try:
+                row = conn.execute(
+                    'SELECT * FROM transactions WHERE id = ? AND reference_no = ?',
+                    (txn_id, f'LOSS-{plan_id}')).fetchone()
+                if row is None:
+                    return APIResponse.error('损耗记录不存在', code=404, error_code='NOT_FOUND')
+                pid, pool = int(row['product_id']), row['pool'] or 'priced'
+                old_qty = float(row['quantity'])
+                if request.method == 'DELETE':
+                    stock_pools.add(conn, pid, old_qty, pool)
+                    conn.execute('DELETE FROM transactions WHERE id = ?', (txn_id,))
+                    conn.commit()
+                    return APIResponse.success(message='损耗记录已删除，库存已回补')
+                data = request.get_json(silent=True) or {}
+                new_qty = float(data.get('quantity') or 0)
+                if new_qty <= 0:
+                    return APIResponse.error('损耗数量必须大于 0（删除请用删除按钮）',
+                                             code=400, error_code='VALIDATION_ERROR')
+                delta = new_qty - old_qty
+                if delta > 0:
+                    prod = conn.execute(
+                        'SELECT quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, '
+                        'COALESCE(sample_quantity,0) AS sample_quantity FROM products WHERE id = ?',
+                        (pid,)).fetchone()
+                    current = (float(prod['quantity'] or 0) + float(prod['legacy_quantity'] or 0)
+                               + float(prod['sample_quantity'] or 0))
+                    if delta > current + 1e-9:
+                        return APIResponse.error('库存不足，无法增加损耗', code=400,
+                                                 error_code='VALIDATION_ERROR')
+                    stock_pools.deduct(conn, pid, delta, include_sample=True)
+                elif delta < 0:
+                    stock_pools.add(conn, pid, -delta, pool)
+                price = float(row['unit_price'] or 0)
+                conn.execute(
+                    'UPDATE transactions SET quantity = ?, total_value = ? WHERE id = ?',
+                    (new_qty, new_qty * price, txn_id))
+                conn.commit()
+                return APIResponse.success(message='损耗记录已更新')
+            except Exception:
+                conn.rollback()
+                raise
+    except Exception as e:
+        logger.exception('Error in modify_production_loss: %s', e)
+        return APIResponse.internal_error()

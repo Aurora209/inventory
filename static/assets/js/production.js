@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122243';
-import { API_ORIGIN } from './config.js?v=2026122243';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122244';
+import { API_ORIGIN } from './config.js?v=2026122244';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -508,8 +508,12 @@ function renderPlanActions(item) {
 }
 
 let lossPlanId = null;
+let lossProductId = null;
+let lossProductName = '';
 async function openLossModal(plan) {
   lossPlanId = Number(plan.id);
+  lossProductId = plan.product_id;
+  lossProductName = plan.product_name || '';
   const modal = document.getElementById('loss-modal');
   const rowsEl = document.getElementById('loss-rows');
   document.getElementById('loss-modal-title').textContent =
@@ -519,28 +523,53 @@ async function openLossModal(plan) {
   try {
     const res = await apiGet(`/bom?product_id=${plan.product_id}`);
     const items = (res.data?.items || []).filter(it => !it.material_non_stock);
-    rowsEl.innerHTML = items.length ? items.map(it => `
-      <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #e5e7eb;">
-        <div style="flex:1;"><strong>${escapeHtml(it.material_name || '')}</strong>
+    rowsEl.innerHTML = items.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;">` + items.map(it => `
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e5e7eb;border-radius:8px;">
+        <div style="flex:1;min-width:0;"><strong>${escapeHtml(it.material_name || '')}</strong><br>
           <span class="muted">${escapeHtml(it.material_sku || '')}</span></div>
         <input class="input loss-qty" type="number" min="0" step="any" placeholder="0"
-               data-material-id="${it.material_id}" style="width:130px;" />
-        <span class="muted" style="width:40px;">${escapeHtml(it.material_unit || it.unit || '')}</span>
-      </div>`).join('') : '<p class="muted">该产品没有 BOM 物料</p>';
+               data-material-id="${it.material_id}" style="width:110px;" />
+        <span class="muted" style="width:32px;">${escapeHtml(it.material_unit || it.unit || '')}</span>
+      </div>`).join('') + '</div>' : '<p class="muted">该产品没有 BOM 物料</p>';
   } catch (error) {
     rowsEl.innerHTML = `<p class="message error">${escapeHtml(error.message)}</p>`;
   }
   try {
     const hist = await apiGet(`/production/${plan.id}/loss`);
     const rows = hist.data || [];
-    document.getElementById('loss-history').innerHTML = rows.length ? rows.map(r => `
-      <div style="display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #eef1f5;">
-        <span class="muted">${escapeHtml(r.transaction_date || '')}</span>
-        <span style="flex:1;"><strong>${escapeHtml(r.material_name || '')}</strong>
-          <span class="muted">${escapeHtml(r.material_sku || '')}</span></span>
-        <span>${escapeHtml(r.quantity)} ${escapeHtml(r.material_unit || '')}</span>
-        <span class="muted">${escapeHtml(r.notes || '')}</span>
-      </div>`).join('') : '<p class="muted">暂无损耗记录</p>';
+    document.getElementById('loss-history').innerHTML = rows.length ? `
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="text-align:left;border-bottom:2px solid #e5e7eb;">
+          <th style="padding:8px;">日期</th><th style="padding:8px;">物料</th>
+          <th style="padding:8px;">SKU</th><th style="padding:8px;text-align:right;">损耗数量</th>
+          <th style="padding:8px;">备注</th><th style="padding:8px;">操作</th></tr></thead>
+        <tbody>${rows.map(r => `
+          <tr style="border-bottom:1px solid #eef1f5;">
+            <td style="padding:8px;">${escapeHtml(r.transaction_date || '')}</td>
+            <td style="padding:8px;"><strong>${escapeHtml(r.material_name || '')}</strong></td>
+            <td style="padding:8px;" class="muted">${escapeHtml(r.material_sku || '')}</td>
+            <td style="padding:8px;text-align:right;">${escapeHtml(r.quantity)} ${escapeHtml(r.material_unit || '')}</td>
+            <td style="padding:8px;" class="muted">${escapeHtml(r.notes || '')}</td>
+            <td style="padding:8px;white-space:nowrap;">
+              <button type="button" class="btn btn-secondary loss-edit" data-id="${r.id}" data-qty="${r.quantity}">编辑</button>
+              <button type="button" class="btn btn-secondary loss-delete" data-id="${r.id}">删除</button>
+            </td></tr>`).join('')}
+        </tbody></table>` : '<p class="muted">暂无损耗记录</p>';
+    document.querySelectorAll('.loss-edit').forEach(btn => btn.addEventListener('click', async () => {
+      const raw = prompt('新的损耗数量', btn.dataset.qty);
+      if (raw === null) return;
+      try {
+        await apiPut(`/production/${lossPlanId}/loss/${btn.dataset.id}`, { quantity: Number(raw) }, '更新失败');
+        await openLossModal({ id: lossPlanId, product_id: lossProductId, product_name: lossProductName });
+      } catch (error) { alert(error.message); }
+    }));
+    document.querySelectorAll('.loss-delete').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('删除该损耗记录？库存将回补。')) return;
+      try {
+        await apiDelete(`/production/${lossPlanId}/loss/${btn.dataset.id}`, '删除失败');
+        await openLossModal({ id: lossPlanId, product_id: lossProductId, product_name: lossProductName });
+      } catch (error) { alert(error.message); }
+    }));
   } catch (error) {
     document.getElementById('loss-history').innerHTML = `<p class="message error">${escapeHtml(error.message)}</p>`;
   }

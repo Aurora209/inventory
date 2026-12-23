@@ -549,3 +549,22 @@ def test_production_loss_recorded(client):
     over = client.post(f"/api/production/{plan['id']}/loss",
                        json={'items': [{'material_id': mat, 'quantity': 1000}]})
     assert over.status_code == 400
+
+
+def test_production_loss_edit_delete(client):
+    """损耗记录可编辑（差额扣补）与删除（回补库存）。"""
+    mat = _create_product(client, _sku('LOSS2M'), '损耗物料2', quantity=50)
+    fin = _create_product(client, _sku('LOSS2F'), '损耗成品2', quantity=0)
+    plan = client.post('/api/production', json={'product_id': fin, 'quantity': 5,
+                                                'scheduled_date': '2026-12-23'}).get_json()['data']
+    client.post(f"/api/production/{plan['id']}/loss",
+                json={'items': [{'material_id': mat, 'quantity': 5}]})
+    hist = client.get(f"/api/production/{plan['id']}/loss").get_json()['data']
+    assert len(hist) == 1 and hist[0]['quantity'] == 5
+    txn = hist[0]['id']
+    assert client.put(f"/api/production/{plan['id']}/loss/{txn}",
+                      json={'quantity': 8}).status_code == 200
+    assert client.get(f'/api/products/{mat}').get_json()['data']['quantity'] == 42
+    assert client.delete(f"/api/production/{plan['id']}/loss/{txn}").status_code == 200
+    assert client.get(f'/api/products/{mat}').get_json()['data']['quantity'] == 50
+    assert client.get(f"/api/production/{plan['id']}/loss").get_json()['data'] == []
