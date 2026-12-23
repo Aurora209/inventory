@@ -110,18 +110,19 @@
   border: none;
   border-radius: 0;
   box-shadow: 0 0 16px rgba(15, 23, 42, 0.04);
-  overflow: auto;
+  overflow: hidden;
 }
 
 .bom-page .bom-table {
   border-collapse: collapse;
-  min-width: 1180px;
-  table-layout: auto;
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
 }
 
 .bom-page .bom-table th {
   height: 62px;
-  padding: 18px 12px;
+  padding: 14px 8px;
   background: #fff !important;
   color: #111827;
   border-bottom: 1px solid #d7dee7;
