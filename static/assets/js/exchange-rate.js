@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml } from './api.js?v=2026122205';
+import { apiGet, buildMainNav, escapeHtml } from './api.js?v=2026122206';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('exchange-rate');
 

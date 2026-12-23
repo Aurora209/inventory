@@ -24,7 +24,7 @@
   }
 
   .nav-menu-toggle {
-    display: block;
+    display: block !important;
     width: 100%;
     padding: 12px 16px;
     background: transparent;

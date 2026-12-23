@@ -868,4 +868,4 @@ code {
 .alert-amber { color: #d97706; font-weight: 700; }
 .audit-pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; padding: 12px 4px; }
 
-.nav-menu-toggle { display: none; }
+.nav-menu-toggle { display: none !important; }
