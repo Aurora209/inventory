@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122236';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122237';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -454,7 +454,7 @@ function renderOrderDetail(order) {
   showOrderModal(orderDetailPanel);
 }
 
-function printOrder(order) {
+function printOrder(order, asInvoice = false) {
   const items = Array.isArray(order.items) ? order.items : [];
   const subtotal = items.reduce((sum, it) => sum + getDisplayItemAmount(it), 0);
   const shipping = Number(order.shipping_cost || 0);
@@ -505,7 +505,7 @@ function printOrder(order) {
     <body>
       <div class="sheet">
         <div class="header">
-          <div><h1>${typeLabel}订单</h1><div class="en">${pageType === 'sales' ? 'SALES ORDER' : 'PURCHASE ORDER'}</div></div>
+          <div><h1>${asInvoice ? '商业发票' : typeLabel + '订单'}</h1><div class="en">${asInvoice ? 'COMMERCIAL INVOICE' : (pageType === 'sales' ? 'SALES ORDER' : 'PURCHASE ORDER')}</div></div>
           <div class="order-no">订单号<strong>${escapeHtml(order.order_number || '')}</strong></div>
         </div>
         <dl class="meta">
@@ -522,6 +522,7 @@ function printOrder(order) {
             <tr class="grand"><td colspan="4" class="num">总金额</td><td class="num">${formatCurrency(total)}</td></tr>
           </tfoot>
         </table>
+        ${asInvoice ? '<div style="display:flex;gap:80px;margin-top:48px;font-size:14px"><div>经办: _____________</div><div>签字: _____________</div></div>' : ''}
       </div>
     </body>
     </html>
@@ -785,6 +786,7 @@ orderModalBackdrop.addEventListener('click', closeOrderModals);
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeOrderModals(); });
 editCurrentOrderButton.addEventListener('click', () => { if (currentOrder) openEditOrder(currentOrder); });
 printCurrentOrderButton.addEventListener('click', () => { if (currentOrder) printOrder(currentOrder); });
+document.getElementById('print-invoice-button')?.addEventListener('click', () => { if (currentOrder) printOrder(currentOrder, true); });
 openPackingListButton.addEventListener('click', () => {
   if (currentOrder?.id) window.open(`./packing-list.html?orderId=${currentOrder.id}`, '_blank');
 });
