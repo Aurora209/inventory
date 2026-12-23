@@ -1,5 +1,5 @@
-import { apiGet, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122241';
-import { API_ORIGIN } from './config.js?v=2026122241';
+import { apiGet, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122242';
+import { API_ORIGIN } from './config.js?v=2026122242';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('reports');
 
