@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122245';
-import { API_ORIGIN } from './config.js?v=2026122245';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122246';
+import { API_ORIGIN } from './config.js?v=2026122246';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -479,7 +479,6 @@ th { background: #f0f1ff; color: #333; font-weight: 600; }
 
   const totalCost = selected.reduce((s, i) => s + Number(i.itemCost || 0), 0);
   html += `<div class="grand-total">选中项总计成本：<strong>${formatCurrency(totalCost)}</strong></div>`;
-  html += `<div class="footer">打印人：__________ &nbsp;&nbsp;&nbsp;&nbsp; 审核人：__________ &nbsp;&nbsp;&nbsp;&nbsp; 日期：__________</div>`;
   html += `</body></html>`;
 
   printWindow.document.write(html);

@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122245';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122246';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('unit-converter');
 
