@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122204';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122205';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 
@@ -264,7 +264,18 @@ function renderTable() {
       const key = input.dataset.key;
       input.value = key === 'sizeCm' ? (normalizeSizeCm(row[key]) || String(row[key] ?? '').replace(/\s*cm\s*$/i, '').trim()) : (row[key] ?? '');
       input.addEventListener('input', debounce(e => { rows[index][key] = e.target.value; saveRows(); renderLabels(); }, 150));
-      input.addEventListener('blur', e => { rows[index][key] = e.target.value; handleRowAutoConvert(rows[index], key); saveRows(); renderTable(); renderLabels(); });
+      input.addEventListener('blur', e => {
+        rows[index][key] = e.target.value;
+        handleRowAutoConvert(rows[index], key);
+        fillDerivedFieldsForRow(rows[index]);
+        // 就地同步本行派生/换算后的值，避免整表重建打断 Tab 焦点
+        tr.querySelectorAll('input, textarea').forEach(other => {
+          if (other === e.target) return;
+          const otherKey = other.dataset.key;
+          other.value = otherKey === 'sizeCm' ? (normalizeSizeCm(rows[index][otherKey]) || String(rows[index][otherKey] ?? '').replace(/\s*cm\s*$/i, '').trim()) : (rows[index][otherKey] ?? '');
+        });
+        saveRows(); renderLabels();
+      });
     });
     tr.querySelector('.delete-row').addEventListener('click', () => {
       if (!confirm('确定删除这一行箱唛数据吗？')) return;

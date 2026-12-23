@@ -1,4 +1,4 @@
-import { API_BASE, API_ORIGIN } from './config.js?v=2026122204';
+import { API_BASE, API_ORIGIN } from './config.js?v=2026122205';
 
 function getErrorMessage(response, data, fallback = '请求失败') {
   return data?.error?.message || data?.message || `${fallback}: ${response.status}`;
@@ -226,4 +226,53 @@ document.addEventListener('click', (event) => {
   const container = toggle.closest('.nav-container');
   const open = container.classList.toggle('nav-open');
   toggle.setAttribute('aria-expanded', String(open));
+});
+
+// 弹窗焦点管理：打开时聚焦首个可聚焦元素、Tab 在弹窗内循环、关闭回焦到打开前的元素
+const modalReturnFocus = new Map();
+function visibleModals() {
+  return [...document.querySelectorAll('.modal-overlay')].filter(el => {
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  });
+}
+function modalFocusables(modal) {
+  return [...modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && el.offsetParent !== null);
+}
+function syncModalFocus() {
+  const open = visibleModals();
+  for (const modal of open) {
+    if (!modalReturnFocus.has(modal)) {
+      modalReturnFocus.set(modal, document.activeElement);
+      const first = modalFocusables(modal)[0];
+      if (first && !modal.contains(document.activeElement)) first.focus();
+    }
+  }
+  for (const [modal, returnTo] of [...modalReturnFocus]) {
+    if (!open.includes(modal)) {
+      modalReturnFocus.delete(modal);
+      if (returnTo && document.contains(returnTo)) returnTo.focus();
+    }
+  }
+}
+new MutationObserver(syncModalFocus).observe(document.documentElement, {
+  attributes: true, attributeFilter: ['style', 'class'], subtree: true
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const open = visibleModals();
+  if (!open.length) return;
+  const modal = open[open.length - 1];
+  const focusables = modalFocusables(modal);
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault(); last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault(); first.focus();
+  } else if (!modal.contains(document.activeElement)) {
+    event.preventDefault(); first.focus();
+  }
 });

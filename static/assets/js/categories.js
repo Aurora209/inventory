@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122204';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122205';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('categories');
 
@@ -62,6 +62,9 @@ function renderCategoryNode(category, fallbackLevel = 1, parentName = '') {
     </div>`;
 }
 function renderTree() {
+  const focused = document.activeElement;
+  const focusKey = focused && treeEl.contains(focused) && focused.dataset?.id
+    ? `${focused.className}|${focused.dataset.id}` : null;
   flatCategories = flatten(categories);
   if (!flatCategories.length) {
     treeEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📂</div><h3>暂无分类数据</h3><p>还没有创建任何产品分类</p><button class="btn btn-primary" id="empty-add-category">添加第一个分类</button></div>';
@@ -84,6 +87,11 @@ function renderTree() {
   document.querySelectorAll('.add-child').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openModal(null, Number(b.dataset.id)); }));
   document.querySelectorAll('.edit-category').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openModal(Number(b.dataset.id)); }));
   document.querySelectorAll('.delete-category').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteCategory(Number(b.dataset.id)); }));
+  if (focusKey) {
+    const [cls, id] = focusKey.split('|');
+    const target = [...treeEl.querySelectorAll('button')].find(b => b.className === cls && b.dataset.id === id);
+    target?.focus();
+  }
 }
 function normalizeParentId(parentId) { return parentId ? Number(parentId) : null; }
 function getSiblingList(parentId) {
