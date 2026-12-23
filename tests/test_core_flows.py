@@ -431,3 +431,15 @@ def test_order_counterparts_dropdown(client):
     names = {row['name']: row['order_count'] for row in resp.get_json()['data']}
     assert names.get('测试往来方', 0) >= 2
     assert client.get('/api/orders/counterparts?order_type=bad').status_code == 400
+
+
+def test_dashboard_transactions_include_reference(client):
+    """近期交易带单位/单号/往来方，同产品多笔可区分。"""
+    pid = _create_product(client, _sku('DT'), '交易品', quantity=0)
+    oid = _create_order(client, 'purchase',
+                        [{'product_id': pid, 'description': '交易品', 'quantity': 3, 'unit_price': 2}])
+    client.post(f'/api/orders/{oid}/complete')
+    resp = client.get('/api/dashboard/transactions?limit=50')
+    assert resp.status_code == 200
+    rows = [r for r in resp.get_json()['data']['transactions'] if r['product_name'] == '交易品']
+    assert rows and rows[0]['unit'] and rows[0]['reference_no'] and rows[0]['customer_supplier'] == '测试往来方'

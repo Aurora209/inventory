@@ -112,6 +112,9 @@ def get_recent_transactions():
                 'category_name': transaction.get('category_name', ''),
                 'transaction_type': current_type,
                 'quantity': transaction.get('quantity', 0),
+                'unit': transaction.get('unit', ''),
+                'reference_no': transaction.get('reference_no', ''),
+                'customer_supplier': transaction.get('customer_supplier', ''),
                 'transaction_date': transaction.get('transaction_date', '')
             }
             formatted_transactions.append(formatted_transaction)
