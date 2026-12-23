@@ -101,3 +101,20 @@ def record_production_loss(plan_id):
     except Exception as e:
         logger.exception('Error in record_production_loss: %s', e)
         return APIResponse.internal_error()
+
+
+@production_bp.route('/production/<int:plan_id>/loss', methods=['GET'])
+def list_production_loss(plan_id):
+    """查询生产计划损耗历史"""
+    try:
+        from utils.database import get_db_connection
+        with get_db_connection() as conn:
+            rows = conn.execute(
+                "SELECT t.id, t.quantity, t.unit_price, t.total_value, t.transaction_date, t.notes, t.pool, "
+                "p.name AS material_name, p.sku AS material_sku, p.unit AS material_unit "
+                "FROM transactions t JOIN products p ON p.id = t.product_id "
+                "WHERE t.reference_no = ? ORDER BY t.id DESC", (f'LOSS-{plan_id}',)).fetchall()
+        return APIResponse.success(data=[dict(r) for r in rows])
+    except Exception as e:
+        logger.exception('Error in list_production_loss: %s', e)
+        return APIResponse.internal_error()

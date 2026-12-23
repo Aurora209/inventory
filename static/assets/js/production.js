@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122242';
-import { API_ORIGIN } from './config.js?v=2026122242';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122243';
+import { API_ORIGIN } from './config.js?v=2026122243';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -529,6 +529,20 @@ async function openLossModal(plan) {
       </div>`).join('') : '<p class="muted">该产品没有 BOM 物料</p>';
   } catch (error) {
     rowsEl.innerHTML = `<p class="message error">${escapeHtml(error.message)}</p>`;
+  }
+  try {
+    const hist = await apiGet(`/production/${plan.id}/loss`);
+    const rows = hist.data || [];
+    document.getElementById('loss-history').innerHTML = rows.length ? rows.map(r => `
+      <div style="display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #eef1f5;">
+        <span class="muted">${escapeHtml(r.transaction_date || '')}</span>
+        <span style="flex:1;"><strong>${escapeHtml(r.material_name || '')}</strong>
+          <span class="muted">${escapeHtml(r.material_sku || '')}</span></span>
+        <span>${escapeHtml(r.quantity)} ${escapeHtml(r.material_unit || '')}</span>
+        <span class="muted">${escapeHtml(r.notes || '')}</span>
+      </div>`).join('') : '<p class="muted">暂无损耗记录</p>';
+  } catch (error) {
+    document.getElementById('loss-history').innerHTML = `<p class="message error">${escapeHtml(error.message)}</p>`;
   }
 }
 function closeLossModal() {
