@@ -1,4 +1,4 @@
-import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122237';
+import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122238';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('inventory');
 
@@ -46,6 +46,7 @@ function flattenCategories(categories, level = 0) {
 }
 
 function getStockStatus(item) {
+  if (item.non_stock) return '非库存';
   const qty = Number(item.current_stock ?? item.stock_quantity ?? item.quantity ?? 0);
   const min = Number(item.min_stock ?? 0);
   if (qty <= 0) return '缺货';

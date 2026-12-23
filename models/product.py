@@ -287,7 +287,7 @@ class Product(BaseModel):
         """获取低库存产品"""
         query = '''
             SELECT * FROM products 
-            WHERE min_stock IS NOT NULL AND quantity <= min_stock
+            WHERE COALESCE(non_stock,0) = 0 AND min_stock IS NOT NULL AND quantity <= min_stock
             ORDER BY quantity ASC, name ASC
         '''
         return cls.execute_query(query)
@@ -297,7 +297,7 @@ class Product(BaseModel):
         """获取零库存产品"""
         query = '''
             SELECT * FROM products 
-            WHERE quantity = 0
+            WHERE COALESCE(non_stock,0) = 0 AND quantity = 0
             ORDER BY name ASC
         '''
         return cls.execute_query(query)

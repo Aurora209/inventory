@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122237';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122238';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -63,6 +63,7 @@ function getCategoryPath(categoryId, fallback = '-') {
 }
 
 function getProductStatus(item) {
+  if (item.non_stock) return { label: '非库存', className: 'ok' };
   const quantity = Number(item.quantity ?? 0) + Number(item.legacy_quantity ?? 0);
   const minStock = Number(item.min_stock ?? 0);
   if (quantity === 0) {

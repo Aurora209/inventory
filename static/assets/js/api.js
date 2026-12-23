@@ -1,4 +1,4 @@
-import { API_BASE, API_ORIGIN } from './config.js?v=2026122237';
+import { API_BASE, API_ORIGIN } from './config.js?v=2026122238';
 
 function getErrorMessage(response, data, fallback = '请求失败') {
   return data?.error?.message || data?.message || `${fallback}: ${response.status}`;
