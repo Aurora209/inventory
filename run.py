@@ -44,13 +44,16 @@ if __name__ == '__main__':
         display_host = '127.0.0.1' if host in ('0.0.0.0', '::') else host
         logger.info("服务将启动在: http://%s:%s", display_host, port)
 
-        logger.info("已注册的路由:")
-        has_routes = False
-        for rule in flask_app.url_map.iter_rules():
-            if not rule.rule.startswith('/static/'):
-                logger.info("  %s -> %s [%s]", rule.rule, rule.endpoint, ', '.join(rule.methods))
-                has_routes = True
-        if not has_routes:
+        # 路由清单默认不刷屏，排障时设 LOG_ROUTES=1 显示
+        route_count = sum(1 for rule in flask_app.url_map.iter_rules()
+                          if not rule.rule.startswith('/static/'))
+        if os.environ.get('LOG_ROUTES') == '1':
+            logger.info("已注册的路由:")
+            for rule in flask_app.url_map.iter_rules():
+                if not rule.rule.startswith('/static/'):
+                    logger.info("  %s -> %s [%s]", rule.rule, rule.endpoint, ', '.join(rule.methods))
+        logger.info("已注册路由 %s 条", route_count)
+        if not route_count:
             logger.warning("  警告: 没有找到任何路由!")
 
         logger.info("=" * 50)
