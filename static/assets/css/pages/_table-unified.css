@@ -42,3 +42,30 @@
   font-weight: 700;
   white-space: nowrap;
 }
+/* 操作按钮统一产品页色系：白底描边 + 红色删除 */
+.order-page .order-list-table .action-btn,
+.bom-page .bom-table .btn-outline {
+  background: #fff !important;
+  color: #111827 !important;
+  border: 1px solid #d7dee7 !important;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.order-page .order-list-table .action-btn[data-action="delete"],
+.bom-page .bom-table .btn-danger {
+  background: #dc3545 !important;
+  color: #fff !important;
+  border-color: #dc3545 !important;
+}
+.bom-page .bom-action-group {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+/* 产品页操作按钮不换行（弃置归档一行） */
+.products-page .products-row-actions .btn {
+  white-space: nowrap;
+}

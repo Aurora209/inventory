@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122233';
-import { API_ORIGIN } from './config.js?v=2026122233';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122234';
+import { API_ORIGIN } from './config.js?v=2026122234';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -303,10 +303,10 @@ function renderBomList(items) {
         <td>${escapeHtml(formatDate(item.updated_at || item.updatedAt))}</td>
         <td>
           <div class="bom-action-group">
-            <button class="bom-icon-btn view open-view-btn" title="查看" data-id="${item.id}">👁️</button>
-            <button class="bom-icon-btn edit open-edit-btn" title="编辑" data-id="${item.id}">✏️</button>
-            <button class="bom-icon-btn report open-report-btn" title="报表" data-id="${item.id}">📋</button>
-            <button class="bom-icon-btn delete open-delete-btn" title="删除" data-id="${item.id}">🗑️</button>
+            <button class="btn btn-outline open-view-btn" data-id="${item.id}">查看</button>
+            <button class="btn btn-outline open-edit-btn" data-id="${item.id}">编辑</button>
+            <button class="btn btn-outline open-report-btn" data-id="${item.id}">报表</button>
+            <button class="btn btn-danger open-delete-btn" data-id="${item.id}">删除</button>
           </div>
         </td>
       </tr>
