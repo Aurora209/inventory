@@ -69,3 +69,6 @@
 .products-page .products-row-actions .btn {
   white-space: nowrap;
 }
+
+.col-resize-handle{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:2}
+.col-resize-handle:hover{background:rgba(37,99,235,.35)}

@@ -48,7 +48,12 @@ if __name__ == '__main__':
         if not route_count:
             logger.warning("  警告: 没有找到任何路由!")
 
-        flask_app.run(host=host, port=port, debug=flask_app.config['DEBUG'], use_reloader=False)
+        if flask_app.config['DEBUG']:
+            flask_app.run(host=host, port=port, debug=True, use_reloader=False)
+        else:
+            # 生产 WSGI 服务器（跨平台，消除 werkzeug 开发服务器警告）
+            from waitress import serve
+            serve(flask_app, host=host, port=port, threads=8)
 
     except ImportError as e:
         logger.exception("导入错误: %s", e)
