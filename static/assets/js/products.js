@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122222';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122223';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -254,6 +254,7 @@ async function loadProducts(page = currentPage) {
             <div class="products-row-actions">
               <button class="edit-product-btn btn btn-secondary btn-sm" data-id="${item.id}">编辑</button>
               <button class="convert-pool-btn btn btn-secondary btn-sm" data-id="${item.id}">池转换</button>
+              <button class="archive-product-btn btn btn-secondary btn-sm" data-id="${item.id}">弃置归档</button>
               <button class="delete-product-btn btn btn-danger btn-sm" data-id="${item.id}">删除</button>
             </div>
           </td>
@@ -282,6 +283,20 @@ async function loadProducts(page = currentPage) {
           await apiPost(`/products/${product.id}/convert-pool`,
             { from_pool: from.trim(), to_pool: to.trim(), quantity: Number(qty) }, '池转换失败');
           setMessage(messageEl, '池转换完成', 'ok');
+          await loadProducts();
+        } catch (error) { setMessage(messageEl, error.message, 'error'); }
+      });
+    });
+
+    document.querySelectorAll('.archive-product-btn').forEach(button => {
+      button.addEventListener('click', async () => {
+        const product = products.find(item => Number(item.id) === Number(button.dataset.id));
+        if (!product) return;
+        if (!confirm(`弃置归档 ${product.sku}？三池数量将清零并写弃置记录，产品默认隐藏（可恢复）。`)) return;
+        const reason = prompt('弃置原因（可空）', '') || '';
+        try {
+          await apiPost(`/products/${product.id}/archive`, { reason }, '归档失败');
+          setMessage(messageEl, '已弃置归档', 'ok');
           await loadProducts();
         } catch (error) { setMessage(messageEl, error.message, 'error'); }
       });

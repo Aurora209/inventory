@@ -33,6 +33,7 @@ class Product(BaseModel):
                 legacy_quantity REAL DEFAULT 0,
                 non_stock BOOLEAN DEFAULT FALSE,
                 sample_quantity REAL DEFAULT 0,
+                archived BOOLEAN DEFAULT FALSE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
@@ -49,6 +50,8 @@ class Product(BaseModel):
             cls.execute_query("ALTER TABLE products ADD COLUMN non_stock BOOLEAN DEFAULT FALSE")
         if not any((c.get('name') == 'sample_quantity') for c in (columns or [])):
             cls.execute_query("ALTER TABLE products ADD COLUMN sample_quantity REAL DEFAULT 0")
+        if not any((c.get('name') == 'archived') for c in (columns or [])):
+            cls.execute_query("ALTER TABLE products ADD COLUMN archived BOOLEAN DEFAULT FALSE")
         
         # 创建索引
         indexes = [
@@ -74,7 +77,8 @@ class Product(BaseModel):
         search: Optional[str] = None,
         category_id: Optional[Union[int, List[int]]] = None,
         page: int = 1,
-        per_page: int = 50
+        per_page: int = 50,
+        include_archived: bool = False
     ) -> Dict[str, Any]:
         """获取所有产品（支持分页，已修复分页上限校验）"""
         query_parts = [
@@ -83,7 +87,7 @@ class Product(BaseModel):
             FROM products p 
             LEFT JOIN categories c ON p.category_id = c.id 
             WHERE 1=1
-            '''
+            ''' + ('' if include_archived else ' AND COALESCE(p.archived,0)=0')
         ]
         params = []
         
@@ -101,7 +105,7 @@ class Product(BaseModel):
                 params.append(int(category_id))
         
         # 计数查询
-        count_query_parts = ['SELECT COUNT(*) as total FROM products p WHERE 1=1']
+        count_query_parts = ['SELECT COUNT(*) as total FROM products p WHERE 1=1' + ('' if include_archived else ' AND COALESCE(p.archived,0)=0')]
         count_params = []
         
         if search:

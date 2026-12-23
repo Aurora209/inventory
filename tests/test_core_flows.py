@@ -500,3 +500,18 @@ def test_sample_pool_convert(client):
     resp = client.post(f'/api/products/{pid}/convert-pool',
                        json={'from_pool': 'sample', 'to_pool': 'priced', 'quantity': 1})
     assert resp.status_code == 400
+
+
+def test_archive_sample_product(client):
+    """弃置归档：清零样品池、列表默认隐藏、含归档可查、可恢复。"""
+    pid = _create_product(client, _sku('ARC'), '弃用样品', quantity=0)
+    client.put(f'/api/products/{pid}', json={'sample_quantity': 10})
+    resp = client.post(f'/api/products/{pid}/archive', json={'reason': '样品弃用'})
+    assert resp.status_code == 200
+    prod = client.get(f'/api/products/{pid}').get_json()['data']
+    assert prod['archived'] and prod['sample_quantity'] == 0
+    listed = client.get('/api/products?per_page=100').get_json()['data']
+    assert all(p['id'] != pid for p in listed)
+    listed_all = client.get('/api/products?per_page=100&include_archived=1').get_json()['data']
+    assert any(p['id'] == pid for p in listed_all)
+    assert client.post(f'/api/products/{pid}/archive', json={'restore': True}).status_code == 200

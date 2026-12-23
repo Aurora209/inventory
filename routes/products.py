@@ -58,7 +58,7 @@ def get_product_options():
         rows = conn.execute(
             '''SELECT id, sku, name, unit, price, quantity, min_stock,
                       product_type, category_id, COALESCE(legacy_quantity,0) AS legacy_quantity
-               FROM products ORDER BY sku, name'''
+               FROM products WHERE COALESCE(archived,0)=0 ORDER BY sku, name'''
         ).fetchall()
     return APIResponse.success(data=serialize_rows(rows), message='获取产品选项成功')
 
@@ -90,7 +90,8 @@ def get_products():
         search=search,
         category_id=category_filter,
         page=page,
-        per_page=per_page
+        per_page=per_page,
+        include_archived=request.args.get('include_archived') in ('1','true')
     )
     
     return APIResponse.paginated(
@@ -377,3 +378,40 @@ def convert_product_pool(product_id):
         conn.commit()
         updated = conn.execute('SELECT * FROM products WHERE id=?', (product_id,)).fetchone()
     return APIResponse.success(data=serialize_rows([updated])[0], message='池转换完成')
+
+
+@products_bp.route('/products/<int:product_id>/archive', methods=['POST'])
+@handle_api_errors
+def archive_product(product_id):
+    """弃置归档：样品（或任意产品）清零三池数量、写弃置记录、默认列表隐藏。
+
+    body: {reason} 可选。归档可恢复：POST 同接口带 {restore: true}。
+    """
+    from datetime import datetime
+    data = request.get_json(silent=True) or {}
+    with get_db_connection() as conn:
+        row = conn.execute('SELECT * FROM products WHERE id=?', (product_id,)).fetchone()
+        if row is None:
+            return APIResponse.error('产品不存在', code=404)
+        if data.get('restore'):
+            conn.execute('UPDATE products SET archived=0, updated_at=CURRENT_TIMESTAMP WHERE id=?', (product_id,))
+            conn.commit()
+            updated = conn.execute('SELECT * FROM products WHERE id=?', (product_id,)).fetchone()
+            return APIResponse.success(data=serialize_rows([updated])[0], message='已恢复')
+        now = datetime.now()
+        for pool, col in (('priced', 'quantity'), ('legacy', 'legacy_quantity'), ('sample', 'sample_quantity')):
+            qty = float(row[col] or 0)
+            if qty > 0:
+                conn.execute(
+                    '''INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_value,
+                                                 reference_no, transaction_date, notes, pool)
+                       VALUES (?, 'out', ?, 0, 0, ?, ?, ?, ?)''',
+                    (product_id, qty, f'DISPOSE-{now.strftime("%Y%m%d%H%M%S")}',
+                     now.strftime('%Y-%m-%d'),
+                     f"弃置归档{('：' + str(data['reason'])) if data.get('reason') else ''}", pool))
+        conn.execute(
+            'UPDATE products SET quantity=0, legacy_quantity=0, sample_quantity=0, archived=1, '
+            'updated_at=CURRENT_TIMESTAMP WHERE id=?', (product_id,))
+        conn.commit()
+        updated = conn.execute('SELECT * FROM products WHERE id=?', (product_id,)).fetchone()
+    return APIResponse.success(data=serialize_rows([updated])[0], message='已弃置归档')
