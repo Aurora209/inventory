@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122231';
-import { API_ORIGIN } from './config.js?v=2026122231';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122233';
+import { API_ORIGIN } from './config.js?v=2026122233';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -296,8 +296,8 @@ function renderBomList(items) {
       <tr>
         <td><span class="bom-sku-badge">${escapeHtml(item.sku || '')}</span></td>
         <td class="bom-product-name">${escapeHtml(item.name || '')}</td>
-        <td><span class="bom-category-badge">${escapeHtml(getCategoryPath(item))}</span></td>
-        <td><div class="bom-material-summary"><strong>${count} 项</strong><span>${escapeHtml(summarizeMaterialCategories(bomItems))}</span></div></td>
+        <td><span class="bom-category-badge">${escapeHtml(item.category_name || getCategoryPath(item))}</span></td>
+        <td><strong>${count} 项</strong></td>
         <td><span class="bom-cost-text">${formatCurrency(item.totalCost ?? item.total_cost ?? 0)}</span></td>
         <td><span class="bom-status-badge">已配置</span></td>
         <td>${escapeHtml(formatDate(item.updated_at || item.updatedAt))}</td>

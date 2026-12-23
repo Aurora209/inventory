@@ -1,0 +1,44 @@
+/* 表格 UI 统一：采购/销售/BOM 列表对齐产品管理表格风格 */
+.order-page .order-list-table,
+.bom-page .bom-list-card .table-container {
+  border: none;
+  border-radius: 10px 10px 0 0;
+  box-shadow: 0 0 16px rgba(31, 45, 61, 0.04);
+  overflow: hidden;
+}
+.order-page .order-list-table .data-table,
+.bom-page .bom-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.order-page .order-list-table .data-table th,
+.bom-page .bom-table th {
+  height: 58px;
+  padding: 14px 12px;
+  background: #fbfcfe !important;
+  color: #111827;
+  border-bottom: 1px solid #d7dee7;
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+}
+.order-page .order-list-table .data-table td,
+.bom-page .bom-table td {
+  padding: 16px 12px;
+  color: #020617;
+  border-bottom: 1px solid #d7dee7;
+  font-size: 15px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.order-page .order-list-table .data-table .btn,
+.bom-page .bom-table .btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}

@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122231';
+import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122233';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('dashboard');
 
