@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122250';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122251';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -175,7 +175,7 @@ function openEditModal(product) {
   if (editUnitsPerBox) editUnitsPerBox.value = product.units_per_box || '';
   if (editBoxSelect) {
     apiGet('/products/options').then(res => {
-      const opts = (res.data || []).filter(pr => pr.product_type === 'raw_material');
+      const opts = (res.data || []).filter(pr => pr.category_name === '纸箱' || /^BOX-/i.test(pr.sku || ''));
       editBoxSelect.innerHTML = '<option value="">不绑定纸箱</option>' + opts.map(pr =>
         `<option value="${pr.id}">${escapeHtml(pr.sku || '')} ${escapeHtml(pr.name || '')}</option>`).join('');
       editBoxSelect.value = product.box_product_id || '';

@@ -56,9 +56,11 @@ def get_product_options():
     """下拉选择用轻量产品列表：全量返回精简字段，避免 per_page=100 静默截断。"""
     with get_db_connection() as conn:
         rows = conn.execute(
-            '''SELECT id, sku, name, unit, price, quantity, min_stock,
-                      product_type, category_id, COALESCE(legacy_quantity,0) AS legacy_quantity
-               FROM products WHERE COALESCE(archived,0)=0 ORDER BY sku, name'''
+            '''SELECT p.id, p.sku, p.name, p.unit, p.price, p.quantity, p.min_stock,
+                      p.product_type, p.category_id, COALESCE(p.legacy_quantity,0) AS legacy_quantity,
+                      c.name AS category_name
+               FROM products p LEFT JOIN categories c ON c.id = p.category_id
+               WHERE COALESCE(p.archived,0)=0 ORDER BY p.sku, p.name'''
         ).fetchall()
     return APIResponse.success(data=serialize_rows(rows), message='获取产品选项成功')
 
