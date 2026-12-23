@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122255';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122256';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -40,6 +40,7 @@ const editDescription = document.getElementById('edit-description');
 const editNonStock = document.getElementById('edit-non-stock');
 const editBoxSelect = document.getElementById('edit-box-select');
 const editUnitsPerBox = document.getElementById('edit-units-per-box');
+const editLinkedSelect = document.getElementById('edit-linked-select');
 const saveProductButton = document.getElementById('save-product-button');
 
 let categories = [];
@@ -134,7 +135,8 @@ function getProductPayload(mode = 'create') {
     description: String(source.description || '').trim(),
     non_stock: Boolean(prefix === 'edit' ? editNonStock?.checked : createNonStock?.checked),
     box_product_id: prefix === 'edit' && editBoxSelect?.value ? Number(editBoxSelect.value) : null,
-    units_per_box: prefix === 'edit' ? Number(editUnitsPerBox?.value || 0) : 0
+    units_per_box: prefix === 'edit' ? Number(editUnitsPerBox?.value || 0) : 0,
+    linked_product_id: prefix === 'edit' && editLinkedSelect?.value ? Number(editLinkedSelect.value) : null
   };
 }
 
@@ -179,6 +181,12 @@ function openEditModal(product) {
       editBoxSelect.innerHTML = '<option value="">不绑定纸箱</option>' + opts.map(pr =>
         `<option value="${pr.id}">${escapeHtml(pr.sku || '')} ${escapeHtml(pr.name || '')}</option>`).join('');
       editBoxSelect.value = product.box_product_id || '';
+      if (editLinkedSelect) {
+        const raw = (res.data || []).filter(pr => pr.product_type === 'raw_material' && Number(pr.id) !== Number(product.id));
+        editLinkedSelect.innerHTML = '<option value="">不关联</option>' + raw.map(pr =>
+          `<option value="${pr.id}">${escapeHtml(pr.sku || '')} ${escapeHtml(pr.name || '')}</option>`).join('');
+        editLinkedSelect.value = product.linked_product_id || '';
+      }
     }).catch(() => {});
   }
   editModal.style.display = 'block';

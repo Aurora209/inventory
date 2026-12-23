@@ -54,6 +54,8 @@ class Product(BaseModel):
             cls.execute_query("ALTER TABLE products ADD COLUMN box_product_id INTEGER")
         if not any((c.get('name') == 'units_per_box') for c in (columns or [])):
             cls.execute_query("ALTER TABLE products ADD COLUMN units_per_box REAL DEFAULT 0")
+        if not any((c.get('name') == 'linked_product_id') for c in (columns or [])):
+            cls.execute_query("ALTER TABLE products ADD COLUMN linked_product_id INTEGER")
         if not any((c.get('name') == 'archived') for c in (columns or [])):
             cls.execute_query("ALTER TABLE products ADD COLUMN archived BOOLEAN DEFAULT FALSE")
         
@@ -194,7 +196,8 @@ class Product(BaseModel):
         non_stock: bool = False,
         sample_quantity: float = 0,
         box_product_id=None,
-        units_per_box: float = 0
+        units_per_box: float = 0,
+        linked_product_id=None
     ) -> Dict[str, Any]:
         """创建产品"""
         logger.info("创建产品: sku=%s, name=%s", sku, name)
@@ -216,7 +219,8 @@ class Product(BaseModel):
             'non_stock': non_stock,
             'sample_quantity': sample_quantity,
             'box_product_id': box_product_id,
-            'units_per_box': units_per_box
+            'units_per_box': units_per_box,
+            'linked_product_id': linked_product_id
         }
         
         validated_data = ProductValidator.validate_create_data(data)

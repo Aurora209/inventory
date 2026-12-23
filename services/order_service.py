@@ -176,6 +176,7 @@ class OrderTransactionCreator:
             required_by_product[product_id] = required_by_product.get(product_id, 0.0) + quantity
 
         for product_id, required in required_by_product.items():
+            product_id = stock_pools.resolve_id(conn, product_id)
             row = conn.execute(
                 'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, unit FROM products WHERE id = ?',
                 (product_id,)

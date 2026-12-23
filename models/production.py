@@ -188,9 +188,11 @@ class ProductionPlan(BaseModel):
 
         if delta > 0:
             # 先全部校验物料库存，任一不足整次拒绝（不做部分扣减）
+            from utils import stock as _sp
             for material_id, req in requirements.items():
                 if req.get('non_stock'):
                     continue
+                material_id = _sp.resolve_id(conn, material_id)
                 row = product_row(material_id)
                 if row is None:
                     raise ValueError(f"物料 {req['name']} 不存在，无法扣减库存")

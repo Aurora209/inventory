@@ -171,6 +171,8 @@
             </label>
             <label class="product-edit-field product-edit-full">
               <span>产品描述</span>
+              <span>关联物料（同一种物料共享库存，库存记在关联对象上）</span>
+              <select id="edit-linked-select"><option value="">不关联</option></select>
               <span>装箱纸箱（销售出库按箱扣减）</span>
               <select id="edit-box-select"><option value="">不绑定纸箱</option></select>
               <span>每箱数量</span>
@@ -192,6 +194,6 @@
 
   {% include 'partials/footer.html' %}
 
-  <script type="module" src="/static/assets/js/products.js?v=2026122255"></script>
+  <script type="module" src="/static/assets/js/products.js?v=2026122256"></script>
 </body>
 </html>

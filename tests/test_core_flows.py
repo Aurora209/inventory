@@ -605,3 +605,20 @@ def test_bom_cost_only_carton_not_deducted_in_production(client):
     prod = client.get(f'/api/products/{fin}').get_json()['data']
     assert prod['quantity'] == 24
     assert abs(prod['price'] - 0.0417 * 2.4) < 0.01  # 成本含纸箱分摊
+
+
+def test_linked_material_shares_stock(client):
+    """关联物料共享库存：BOM 用别名扣主物料库存。"""
+    master = _create_product(client, _sku('CHILLI'), '辣椒片', quantity=100)
+    alias = _create_product(client, _sku('CAPSICUM'), '辣椒', quantity=0)
+    assert client.put(f'/api/products/{alias}',
+                      json={'linked_product_id': master}).status_code == 200
+    fin = _create_product(client, _sku('LINKF'), '关联成品', quantity=0)
+    assert client.post('/api/bom', json={'product_id': fin, 'material_id': alias,
+                                         'quantity_required': 2, 'unit': '个'}).status_code == 201
+    plan = client.post('/api/production', json={'product_id': fin, 'quantity': 10,
+                                                'scheduled_date': '2026-12-23'}).get_json()['data']
+    resp = client.put(f"/api/production/{plan['id']}",
+                      json={'produced_quantity': 10, 'status': 'completed'})
+    assert resp.status_code == 200, resp.get_json()
+    assert _quantity(client, master) == 80

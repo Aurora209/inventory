@@ -13,7 +13,24 @@ def ensure_stock_columns(conn):
     if tcols and 'pool' not in tcols:
         conn.execute("ALTER TABLE transactions ADD COLUMN pool TEXT DEFAULT 'priced'")
 
+def resolve_id(conn, product_id):
+    """关联物料共享库存：沿 linked_product_id 找到主物料。"""
+    seen = set()
+    pid = int(product_id)
+    while pid not in seen:
+        seen.add(pid)
+        try:
+            row = conn.execute(
+                'SELECT linked_product_id FROM products WHERE id=?', (pid,)).fetchone()
+        except Exception:
+            return pid
+        if not row or not row[0]:
+            return pid
+        pid = int(row[0])
+    return pid
+
 def deduct(conn, product_id, quantity, include_sample=False):
+    product_id = resolve_id(conn, product_id)
     """先扣遗留池再扣计价池（生产领用可 include_sample 最后扣样品池）。
 
     返回 [(pool, qty), ...]。调用方须先校验总量。销售出库不扣样品池。
@@ -43,12 +60,14 @@ def deduct(conn, product_id, quantity, include_sample=False):
     return parts
 
 def add(conn, product_id, quantity, pool='priced'):
+    product_id = resolve_id(conn, product_id)
     col = {'legacy': 'legacy_quantity', 'sample': 'sample_quantity'}.get(pool, 'quantity')
     conn.execute(
         f'UPDATE products SET {col}=COALESCE({col},0)+?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
         (quantity, product_id))
 
 def total_available(conn, product_id):
+    product_id = resolve_id(conn, product_id)
     row = conn.execute(
         'SELECT quantity, COALESCE(legacy_quantity,0) AS legacy FROM products WHERE id=?',
         (product_id,)).fetchone()
