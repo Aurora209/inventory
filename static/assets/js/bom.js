@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122253';
-import { API_ORIGIN } from './config.js?v=2026122253';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122254';
+import { API_ORIGIN } from './config.js?v=2026122254';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -937,7 +937,7 @@ async function addBomItem() {
     const quantityRequired = roundUpToTwoDecimals(quantityInput.value);
     const unit = unitInput.value.trim() || '个';
     if (!productId || !materialId || !quantityRequired) {
-      throw new Error('请填写完整的成品、物料和用量');
+      throw new Error(`请填写完整的成品、物料和用量（成品=${productId||'空'} 物料=${materialId||'空'} 用量=${quantityInput.value}→${quantityRequired}）`);
     }
     await apiPost('/bom', { product_id: productId, material_id: materialId, quantity_required: quantityRequired, unit, cost_only: Boolean(document.getElementById('bom-cost-only')?.checked) }, '新增 BOM 项失败');
     quantityInput.value = '';
