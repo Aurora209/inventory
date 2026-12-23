@@ -1,7 +1,7 @@
 {% set page_title = '系统配置' %}
 {% include 'partials/head.html' %}
 <body>
-  {% set page_heading = '系统配置' %}{% set page_subtitle = 'HTML5 + CSS + 原生 JavaScript 重写版' %}{% set page_status = '正在检查 API...' %}{% set page_status_id = 'api-status' %}
+  {% set page_heading = '系统配置' %}{% set page_subtitle = 'Flask + SQLite 本地库存系统' %}{% set page_status = '正在检查 API...' %}{% set page_status_id = 'api-status' %}
 {% include 'partials/header.html' %}
 
   <main class="layout main-content">
@@ -10,10 +10,10 @@
         <h2>当前版本说明</h2>
       </div>
       <ul>
-        <li>前端已从 Vue / Vite 重写为 HTML5 + CSS + 原生 JavaScript</li>
-        <li>后端继续使用 Flask，并逐步整理接口和目录</li>
-        <li>核心模块已覆盖：产品、库存、订单、BOM、生产、报表</li>
-        <li>当前版本以“实际可用、便于维护”为优先目标</li>
+        <li>后端 Flask + SQLite（WAL），前端原生 HTML/CSS/JavaScript，单机或局域网运行，端口 5001</li>
+        <li>库存三池并行：计价池（移动加权平均成本）、遗留池（历史库存只记数量）、样品池（确认后可转原材料）；纯净水等非库存物料只计 BOM 成本不扣库存</li>
+        <li>核心模块：产品与分类、采购/销售订单（完成/取消/改单事务同步库存）、BOM 与物料需求 MRP、生产计划联动库存、盘点、报表、装箱单与箱唛打印</li>
+        <li>数据库管理支持导出、导入恢复与自动备份；Docker 镜像由 GitHub Actions 构建推送</li>
       </ul>
     </section>
 
@@ -31,7 +31,7 @@
         <div class="section-header">
           <h3>当前重点</h3>
         </div>
-        <p>订单、装箱单、打印与页面托管已收口，系统进入稳定可用状态；后续以实际使用反馈做小步迭代。</p>
+        <p>库存已按中国仓实际数量与原材料实盘对账入账；后续重点：纸箱进 BOM 的扣减方式、界面风格统一收尾，以及按实际使用反馈小步迭代。</p>
       </article>
     </section>
   </main>
@@ -39,9 +39,9 @@
   {% include 'partials/footer.html' %}
 
   <script type="module">
-    import { buildMainNav } from '/static/assets/js/api.js?v=2026122235';
+    import { buildMainNav } from '/static/assets/js/api.js?v=2026122236';
     document.getElementById('main-nav').innerHTML = buildMainNav('system-config');
   </script>
-  <script type="module" src="/static/assets/js/app.js?v=2026122235"></script>
+  <script type="module" src="/static/assets/js/app.js?v=2026122236"></script>
 </body>
 </html>
