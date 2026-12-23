@@ -3,6 +3,7 @@ from routes.pages.bom import bom_page_bp
 from routes.pages.categories import categories_page_bp
 from routes.pages.dashboard import dashboard_page_bp
 from routes.pages.audit import audit_page_bp
+from routes.pages.database import database_page_bp
 from routes.pages.exchange_rate import exchange_rate_page_bp
 from routes.pages.index import index_page_bp
 from routes.pages.inventory import inventory_page_bp
@@ -36,6 +37,7 @@ PAGE_BLUEPRINTS = (
     exchange_rate_page_bp,
     unit_converter_page_bp,
     audit_page_bp,
+    database_page_bp,
 )
 
 

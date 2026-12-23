@@ -354,3 +354,33 @@ def test_bom_batch_create_atomic(client):
     ):
         resp = client.post('/api/bom/batch', json=payload)
         assert resp.status_code == 400, resp.get_json()
+
+
+def test_database_export_import_roundtrip(client):
+    """导出 .db 后改数据，再导入应恢复到导出时状态；非法文件被拒绝。"""
+    import io
+    pid = _create_product(client, _sku('DBX'), '导出测试品', quantity=7)
+
+    resp = client.get('/api/database/export')
+    assert resp.status_code == 200
+    assert resp.data[:16] == b'SQLite format 3\x00'
+    exported = resp.data
+
+    # 导出后改库存，导入应回滚到 7
+    client.put(f'/api/products/{pid}', json={'quantity': 99})
+    assert _quantity(client, pid) == 99
+
+    resp = client.post('/api/database/import',
+                       data={'file': (io.BytesIO(exported), 'inventory.db')},
+                       content_type='multipart/form-data')
+    assert resp.status_code == 200, resp.get_json()
+    assert _quantity(client, pid) == 7
+
+    # 非数据库文件拒绝
+    resp = client.post('/api/database/import',
+                       data={'file': (io.BytesIO(b'not a db'), 'bad.db')},
+                       content_type='multipart/form-data')
+    assert resp.status_code == 400
+
+    # 数据库管理页可达
+    assert client.get('/pages/database.html').status_code == 200

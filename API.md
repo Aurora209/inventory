@@ -184,6 +184,8 @@ API 前缀：
 | GET | `/api/database/backups` | 获取备份列表 |
 | POST | `/api/database/restore` | 恢复数据库备份 |
 | POST | `/api/database/cleanup` | 清理旧备份 |
+| GET | `/api/database/export` | 导出当前数据库为 .db 文件下载 |
+| POST | `/api/database/import` | 上传 .db 文件导入恢复（multipart，恢复前自动备份） |
 
 ---
 

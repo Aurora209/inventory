@@ -137,3 +137,28 @@ def cleanup_old_backups(keep_count=10):
             logger.info("删除旧备份: %s", backup['filename'])
         except Exception as e:
             logger.error("删除备份文件失败 %s: %s", backup['filename'], e)
+
+
+REQUIRED_TABLES = {'categories', 'products', 'bom', 'transactions', 'orders', 'order_items', 'production_plans'}
+
+
+def validate_database_file(path):
+    """校验上传文件是否为本系统可用的 SQLite 数据库，返回 (ok, message)。"""
+    try:
+        with open(path, 'rb') as fh:
+            header = fh.read(16)
+        if header != b'SQLite format 3\x00':
+            return False, '文件不是 SQLite 数据库'
+        with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True)) as conn:
+            integrity = conn.execute('PRAGMA integrity_check').fetchone()
+            if not integrity or integrity[0] != 'ok':
+                return False, '数据库完整性校验失败'
+            tables = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+        missing = REQUIRED_TABLES - tables
+        if missing:
+            return False, f'缺少必需数据表: {", ".join(sorted(missing))}'
+        return True, 'ok'
+    except Exception as e:
+        logger.warning('validate_database_file failed: %s', e)
+        return False, '无法读取数据库文件'

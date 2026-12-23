@@ -1,4 +1,4 @@
-import { API_BASE, API_ORIGIN } from './config.js?v=2026122207';
+import { API_BASE, API_ORIGIN } from './config.js?v=2026122208';
 
 function getErrorMessage(response, data, fallback = '请求失败') {
   return data?.error?.message || data?.message || `${fallback}: ${response.status}`;
@@ -151,7 +151,8 @@ export function buildMainNav(current = '') {
     ['/pages/reports.html', '报表中心', '▤', current === 'reports'],
     ['/pages/packing-list.html', '装箱单', '▣', current === 'packing-list'],
     ['/pages/labels.html', '箱唛标签', '⌑', current === 'labels'],
-    ['/pages/audit.html', '审计日志', '☰', current === 'audit']
+    ['/pages/audit.html', '审计日志', '☰', current === 'audit'],
+    ['/pages/database.html', '数据库管理', '⛁', current === 'database']
   ];
 
   const renderNavLabel = (icon, label) =>

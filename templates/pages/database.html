@@ -1,0 +1,39 @@
+{% set page_title = '数据库管理' %}
+{% include 'partials/head.html' %}
+<body>
+  {% set page_heading = '数据库管理' %}{% set page_subtitle = '导出、导入恢复与备份管理' %}
+{% include 'partials/header.html' %}
+  <main class="layout main-content database-page">
+    <section class="section">
+      <div class="section-header"><h3>导出数据库</h3></div>
+      <p>将当前数据库导出为 .db 文件，可在另一台机器的本系统中导入恢复。</p>
+      <div class="form-actions">
+        <button type="button" id="db-export" class="btn btn-primary">导出数据库 (.db)</button>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-header"><h3>导入恢复</h3></div>
+      <p>上传从其他机器导出的 .db 文件并恢复为当前数据库。恢复前会自动备份当前库，误操作可从下方备份列表回滚。</p>
+      <div class="form-actions">
+        <input type="file" id="db-import-file" accept=".db,.sqlite,.sqlite3" />
+        <button type="button" id="db-import" class="btn btn-primary">导入并恢复</button>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-header">
+        <h3>备份列表</h3>
+        <button type="button" id="db-backup-now" class="btn btn-secondary">立即备份</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="db-backups-table">
+          <thead><tr><th>备份文件</th><th>大小</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody id="db-backups-body"></tbody>
+        </table>
+      </div>
+      <p class="message" id="page-message" aria-live="polite"></p>
+    </section>
+  </main>
+  {% include 'partials/footer.html' %}
+  <script type="module" src="/static/assets/js/database.js?v=2026122208"></script>
+</body>
+</html>

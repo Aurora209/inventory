@@ -83,3 +83,46 @@ def cleanup_backups():
     except Exception as e:
         logger.exception('Error cleaning backups: %s', e)
         return APIResponse.internal_error()
+@database_bp.route('/database/export', methods=['GET'])
+def export_database():
+    """导出当前数据库为可下载的 .db 文件（一致性快照）。"""
+    from flask import send_file, after_this_request
+    import datetime
+    backup_file = backup_database()
+    if not backup_file or not os.path.exists(backup_file):
+        return APIResponse.internal_error('数据库导出失败')
+    download_name = f"inventory_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+    return send_file(backup_file, as_attachment=True, download_name=download_name,
+                     mimetype='application/octet-stream')
+
+
+@database_bp.route('/database/import', methods=['POST'])
+def import_database():
+    """上传 .db 文件并恢复为当前数据库（恢复前自动备份当前库）。"""
+    from utils.backup import validate_database_file
+    import tempfile
+    uploaded = request.files.get('file')
+    if uploaded is None or not uploaded.filename:
+        return APIResponse.error('请选择要导入的数据库文件', code=400, error_code='VALIDATION_ERROR')
+    if not uploaded.filename.lower().endswith(('.db', '.sqlite', '.sqlite3')):
+        return APIResponse.error('只支持 .db / .sqlite 数据库文件', code=400, error_code='VALIDATION_ERROR')
+
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.db')
+    tmp_path = tmp.name
+    tmp.close()
+    try:
+        uploaded.save(tmp_path)
+        ok, message = validate_database_file(tmp_path)
+        if not ok:
+            return APIResponse.error(f'导入文件校验失败：{message}', code=400, error_code='VALIDATION_ERROR')
+        # 恢复前先备份当前库，误导入可回滚
+        backup_database()
+        if restore_database(tmp_path):
+            return APIResponse.success(message='数据库导入恢复成功，恢复前已自动备份当前库')
+        return APIResponse.internal_error('数据库导入恢复失败')
+    except Exception as e:
+        logger.exception('Error importing database: %s', e)
+        return APIResponse.internal_error()
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
