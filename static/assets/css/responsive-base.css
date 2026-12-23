@@ -27,7 +27,7 @@
     display: block !important;
     width: 100%;
     padding: 12px 16px;
-    background: transparent;
+    background: transparent !important;
     border: none;
     font-size: 16px;
     font-weight: 600;
