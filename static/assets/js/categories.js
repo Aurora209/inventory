@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122221';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122222';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('categories');
 

@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122221';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122222';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -246,13 +246,14 @@ async function loadProducts(page = currentPage) {
           <td>${escapeHtml(item.sku || '')}</td>
           <td>${escapeHtml(item.name || '')}</td>
           <td>${escapeHtml(getCategoryPath(item.category_id, item.category_name))}</td>
-          <td>${escapeHtml(quantity)}${escapeHtml(item.unit || '')}${legacyQty ? `（遗留 ${legacyQty}）` : ''}</td>
+          <td>${escapeHtml(quantity)}${escapeHtml(item.unit || '')}${legacyQty ? `（遗留 ${legacyQty}）` : ''}${Number(item.sample_quantity ?? 0) ? `（样品 ${item.sample_quantity}）` : ''}</td>
           <td>${formatCurrency(price)}</td>
           <td>${formatCurrency(pricedQty * price)}</td>
           <td><span class="product-status-badge ${status.className}">${escapeHtml(status.label)}</span></td>
           <td>
             <div class="products-row-actions">
               <button class="edit-product-btn btn btn-secondary btn-sm" data-id="${item.id}">编辑</button>
+              <button class="convert-pool-btn btn btn-secondary btn-sm" data-id="${item.id}">池转换</button>
               <button class="delete-product-btn btn btn-danger btn-sm" data-id="${item.id}">删除</button>
             </div>
           </td>
@@ -264,6 +265,25 @@ async function loadProducts(page = currentPage) {
       button.addEventListener('click', () => {
         const product = products.find(item => Number(item.id) === Number(button.dataset.id));
         if (product) openEditModal(product);
+      });
+    });
+
+    document.querySelectorAll('.convert-pool-btn').forEach(button => {
+      button.addEventListener('click', async () => {
+        const product = products.find(item => Number(item.id) === Number(button.dataset.id));
+        if (!product) return;
+        const from = prompt(`池转换（${product.sku}）：计价 ${product.quantity ?? 0} / 遗留 ${product.legacy_quantity ?? 0} / 样品 ${product.sample_quantity ?? 0}\n从哪个池转出？输入 sample / legacy / priced`, 'sample');
+        if (!from) return;
+        const to = prompt('转到哪个池？输入 sample / legacy / priced', 'priced');
+        if (!to) return;
+        const qty = prompt('转换数量', '');
+        if (!qty) return;
+        try {
+          await apiPost(`/products/${product.id}/convert-pool`,
+            { from_pool: from.trim(), to_pool: to.trim(), quantity: Number(qty) }, '池转换失败');
+          setMessage(messageEl, '池转换完成', 'ok');
+          await loadProducts();
+        } catch (error) { setMessage(messageEl, error.message, 'error'); }
       });
     });
 

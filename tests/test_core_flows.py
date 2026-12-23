@@ -486,3 +486,17 @@ def test_non_stock_material_cost_only(client):
     assert resp.status_code == 200
     prod = client.get(f'/api/products/{finished}').get_json()['data']
     assert prod['quantity'] == 10 and abs(prod['price'] - 0.5) < 1e-6
+
+
+def test_sample_pool_convert(client):
+    """样品池：确认后转计价池，数量不足拒绝。"""
+    pid = _create_product(client, _sku('SMP'), '样品袋', quantity=0)
+    client.put(f'/api/products/{pid}', json={'sample_quantity': 10})
+    resp = client.post(f'/api/products/{pid}/convert-pool',
+                       json={'from_pool': 'sample', 'to_pool': 'priced', 'quantity': 10})
+    assert resp.status_code == 200
+    prod = client.get(f'/api/products/{pid}').get_json()['data']
+    assert prod['sample_quantity'] == 0 and prod['quantity'] == 10
+    resp = client.post(f'/api/products/{pid}/convert-pool',
+                       json={'from_pool': 'sample', 'to_pool': 'priced', 'quantity': 1})
+    assert resp.status_code == 400

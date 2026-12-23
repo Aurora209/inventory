@@ -212,6 +212,7 @@ class ProductValidator:
         validated_data['product_type'] = product_type
         validated_data['legacy_quantity'] = float(DataValidator.validate_decimal(data.get('legacy_quantity', 0), 'legacy_quantity', min_value=Decimal('0')))
         validated_data['non_stock'] = bool(data.get('non_stock', False))
+        validated_data['sample_quantity'] = float(DataValidator.validate_decimal(data.get('sample_quantity', 0), 'sample_quantity', min_value=Decimal('0')))
         
         return validated_data
     
@@ -221,7 +222,7 @@ class ProductValidator:
         validated_data = {}
         
         # 可更新的字段列表
-        updatable_fields = ['sku', 'name', 'category_id', 'quantity', 'price', 'unit', 'min_stock', 'max_stock', 'description', 'is_composite', 'product_type', 'legacy_quantity', 'non_stock']
+        updatable_fields = ['sku', 'name', 'category_id', 'quantity', 'price', 'unit', 'min_stock', 'max_stock', 'description', 'is_composite', 'product_type', 'legacy_quantity', 'non_stock', 'sample_quantity']
         
         for field in updatable_fields:
             if field in data:
@@ -234,7 +235,7 @@ class ProductValidator:
                         validated_data[field] = DataValidator.validate_integer(data[field], field, min_value=0)
                     else:
                         validated_data[field] = None
-                elif field in ['price', 'legacy_quantity']:
+                elif field in ['price', 'legacy_quantity', 'sample_quantity']:
                     validated_data[field] = float(DataValidator.validate_decimal(data[field], field, min_value=Decimal('0')))
                 elif field == 'unit':
                     validated_data[field] = DataValidator.validate_string(data[field], field, min_length=1, max_length=20)

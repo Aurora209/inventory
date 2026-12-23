@@ -33,7 +33,7 @@ def deduct(conn, product_id, quantity):
     return parts
 
 def add(conn, product_id, quantity, pool='priced'):
-    col = 'legacy_quantity' if pool == 'legacy' else 'quantity'
+    col = {'legacy': 'legacy_quantity', 'sample': 'sample_quantity'}.get(pool, 'quantity')
     conn.execute(
         f'UPDATE products SET {col}=COALESCE({col},0)+?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
         (quantity, product_id))

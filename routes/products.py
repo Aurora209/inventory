@@ -330,3 +330,50 @@ def get_non_composite_products():
         data=products,
         message=f"找到 {len(products)} 个非复合产品"
     )
+
+
+@products_bp.route('/products/<int:product_id>/convert-pool', methods=['POST'])
+@handle_api_errors
+def convert_product_pool(product_id):
+    """样品/遗留/计价三池互转：样品确认后转原材料，或原料转样品。
+
+    body: {from_pool, to_pool, quantity}，pool 取 sample/legacy/priced。
+    转换只移数量不改单价，写两条交易记录留痕。
+    """
+    from datetime import datetime
+    data = request.get_json(silent=True) or {}
+    pools = {'sample': 'sample_quantity', 'legacy': 'legacy_quantity', 'priced': 'quantity'}
+    from_pool, to_pool = data.get('from_pool'), data.get('to_pool')
+    if from_pool not in pools or to_pool not in pools or from_pool == to_pool:
+        return APIResponse.error('from_pool/to_pool 必须是 sample/legacy/priced 且不相同', code=400)
+    try:
+        quantity = float(data.get('quantity'))
+    except (TypeError, ValueError):
+        return APIResponse.error('quantity 必须是数字', code=400)
+    if quantity <= 0:
+        return APIResponse.error('quantity 必须大于 0', code=400)
+    with get_db_connection() as conn:
+        row = conn.execute(
+            f"SELECT id, name, COALESCE({pools[from_pool]},0) AS avail, price FROM products WHERE id=?",
+            (product_id,)).fetchone()
+        if row is None:
+            return APIResponse.error('产品不存在', code=404)
+        if quantity > float(row['avail'] or 0) + 1e-9:
+            return APIResponse.error(
+                f"{from_pool} 池数量不足：现有 {float(row['avail'] or 0):g}，要转 {quantity:g}", code=400)
+        conn.execute(
+            f"UPDATE products SET {pools[from_pool]}=COALESCE({pools[from_pool]},0)-?, "
+            f"{pools[to_pool]}=COALESCE({pools[to_pool]},0)+?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+            (quantity, quantity, product_id))
+        now = datetime.now()
+        for txn_type, pool in (('out', from_pool), ('in', to_pool)):
+            conn.execute(
+                '''INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_value,
+                                             reference_no, transaction_date, notes, pool)
+                   VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?)''',
+                (product_id, txn_type, quantity,
+                 f'POOL-{now.strftime("%Y%m%d%H%M%S")}', now.strftime('%Y-%m-%d'),
+                 f'池转换: {from_pool} -> {to_pool}', pool))
+        conn.commit()
+        updated = conn.execute('SELECT * FROM products WHERE id=?', (product_id,)).fetchone()
+    return APIResponse.success(data=serialize_rows([updated])[0], message='池转换完成')
