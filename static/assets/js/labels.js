@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122240';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122241';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 

@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122240';
-import { API_ORIGIN } from './config.js?v=2026122240';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122241';
+import { API_ORIGIN } from './config.js?v=2026122241';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -507,6 +507,50 @@ function renderPlanActions(item) {
     ${deleteBtn}`;
 }
 
+let lossPlanId = null;
+async function openLossModal(plan) {
+  lossPlanId = Number(plan.id);
+  const modal = document.getElementById('loss-modal');
+  const rowsEl = document.getElementById('loss-rows');
+  document.getElementById('loss-modal-title').textContent =
+    `记录生产损耗（计划 #${plan.id} ${plan.product_name || ''}）`;
+  rowsEl.innerHTML = '<p class="muted">正在加载 BOM 物料...</p>';
+  modal.style.display = 'block';
+  try {
+    const res = await apiGet(`/bom?product_id=${plan.product_id}`);
+    const items = (res.data?.items || []).filter(it => !it.material_non_stock);
+    rowsEl.innerHTML = items.length ? items.map(it => `
+      <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #e5e7eb;">
+        <div style="flex:1;"><strong>${escapeHtml(it.material_name || '')}</strong>
+          <span class="muted">${escapeHtml(it.material_sku || '')}</span></div>
+        <input class="input loss-qty" type="number" min="0" step="any" placeholder="0"
+               data-material-id="${it.material_id}" style="width:130px;" />
+        <span class="muted" style="width:40px;">${escapeHtml(it.material_unit || it.unit || '')}</span>
+      </div>`).join('') : '<p class="muted">该产品没有 BOM 物料</p>';
+  } catch (error) {
+    rowsEl.innerHTML = `<p class="message error">${escapeHtml(error.message)}</p>`;
+  }
+}
+function closeLossModal() {
+  document.getElementById('loss-modal').style.display = 'none';
+  lossPlanId = null;
+}
+document.getElementById('close-loss-modal')?.addEventListener('click', closeLossModal);
+document.getElementById('cancel-loss-button')?.addEventListener('click', closeLossModal);
+document.getElementById('submit-loss-button')?.addEventListener('click', async () => {
+  const items = Array.from(document.querySelectorAll('.loss-qty'))
+    .map(el => ({ material_id: Number(el.dataset.materialId), quantity: Number(el.value || 0) }))
+    .filter(it => it.quantity > 0);
+  const msg = document.getElementById('loss-message');
+  if (!items.length) { setMessage(msg, '请至少填一种物料的损耗数量', 'error'); return; }
+  try {
+    await apiPost(`/production/${lossPlanId}/loss`, { items }, '记录损耗失败');
+    closeLossModal();
+    setMessage(pageMessageEl, '损耗已记录', 'ok');
+    await loadPlans();
+  } catch (error) { setMessage(msg, error.message, 'error'); }
+});
+
 async function loadPlans() {
   try {
     statusEl.textContent = '正在加载生产计划...';
@@ -553,20 +597,7 @@ async function loadPlans() {
             }
             await apiPut(`/production/${id}`, { produced_quantity: produced, status: 'in_progress' }, '更新失败');
           } else if (action === 'loss') {
-            const opts = await apiGet('/products/options');
-            const mats = (opts.data || []).filter(pr => !pr.non_stock);
-            const list = mats.map(pr => `${pr.id}: ${pr.sku || ''} ${pr.name || ''}`).join('\n');
-            const items = [];
-            while (true) {
-              const midRaw = prompt(`记录损耗：输入物料 ID（取消结束）\n${list}`);
-              if (!midRaw) break;
-              const qtyRaw = prompt('损耗数量');
-              if (!qtyRaw) break;
-              items.push({ material_id: Number(midRaw), quantity: Number(qtyRaw) });
-              if (!confirm('继续添加另一种损耗物料？')) break;
-            }
-            if (!items.length) return;
-            await apiPost(`/production/${id}/loss`, { items }, '记录损耗失败');
+            await openLossModal(current);
           } else if (action === 'complete') {
             if (!confirm('标记完成后将按计划量扣物料并成品入库，确认？')) return;
             await apiPut(`/production/${id}`, { produced_quantity: Number(current?.quantity ?? 0), status: 'completed' }, '更新失败');
