@@ -27,7 +27,6 @@ if __name__ == '__main__':
     logger: Logger = getLogger(__name__)
     logger.info("=== 开始启动Flask应用 ===")
     logger.info("当前工作目录: %s", os.getcwd())
-    logger.info("Python路径: %s", sys.path)
 
     try:
         logger.info("正在创建Flask应用实例...")
