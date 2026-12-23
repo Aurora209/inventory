@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122217';
+import { apiGet, buildMainNav, formatCurrency, escapeHtml, setMessage } from './api.js?v=2026122218';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('dashboard');
 
@@ -79,7 +79,6 @@ function renderTransactions(transactions) {
         <div class="transaction-meta">
           <span class="transaction-badge ${meta.className}">${escapeHtml(meta.label)}</span>
           <span class="transaction-quantity">${escapeHtml(item.quantity)} ${escapeHtml(item.unit || '')}</span>
-          ${item.category_name ? `<span>${escapeHtml(item.category_name)}</span>` : ''}
           ${item.customer_supplier ? `<span>${escapeHtml(item.customer_supplier)}</span>` : ''}
           ${item.reference_no ? `<span>单号: ${escapeHtml(item.reference_no)}</span>` : ''}
           <span>${escapeHtml(item.transaction_date)}</span>
