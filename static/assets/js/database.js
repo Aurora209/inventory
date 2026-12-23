@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiRequest, buildMainNav, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122213';
-import { API_BASE } from './config.js?v=2026122213';
+import { apiGet, apiPost, apiRequest, buildMainNav, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122214';
+import { API_BASE } from './config.js?v=2026122214';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('database');
 const statusEl = document.getElementById('page-status');

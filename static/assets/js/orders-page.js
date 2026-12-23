@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122213';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122214';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -124,19 +124,35 @@ function getDetailLabels() {
       };
 }
 
-let cachedProductOptions = null;
+// 采购默认只显示原材料、销售默认只显示成品；勾选后显示全部（单次混加）
+let showAllProductTypes = false;
+const defaultProductType = pageType === 'purchase' ? 'raw_material' : 'finished';
 function productOptions(selectedId = null) {
-  if (!cachedProductOptions) {
-    cachedProductOptions = products.map(product =>
-      `<option value="${Number(product.id)}">${escapeHtml(product.name || '')} (${escapeHtml(product.sku || '')})</option>`
-    );
-  }
+  const visible = products.filter(product =>
+    showAllProductTypes
+    || (product.product_type || 'finished') === defaultProductType
+    || Number(product.id) === Number(selectedId));
   const head = '<option value="">选择产品（可选）</option>';
-  if (!selectedId) return head + cachedProductOptions.join('');
-  const sel = `value="${Number(selectedId)}"`;
-  return head + cachedProductOptions
-    .map(opt => opt.includes(sel) ? opt.replace(sel, `${sel} selected`) : opt)
-    .join('');
+  return head + visible.map(product => {
+    const typeTag = showAllProductTypes
+      ? ` [${(product.product_type || 'finished') === 'raw_material' ? '原材料' : '成品'}]` : '';
+    const selected = Number(product.id) === Number(selectedId) ? ' selected' : '';
+    return `<option value="${Number(product.id)}"${selected}>${escapeHtml(product.name || '')} (${escapeHtml(product.sku || '')})${typeTag}</option>`;
+  }).join('');
+}
+function injectProductTypeToggle(button) {
+  if (!button || button.dataset.typeToggleInjected) return;
+  button.dataset.typeToggleInjected = '1';
+  const label = document.createElement('label');
+  label.className = 'product-type-toggle';
+  label.innerHTML = `<input type="checkbox" class="show-all-product-types" /> 显示全部（成品+原材料）`;
+  button.insertAdjacentElement('afterend', label);
+  label.querySelector('input').addEventListener('change', (e) => {
+    showAllProductTypes = e.target.checked;
+    document.querySelectorAll('.show-all-product-types').forEach(box => { box.checked = showAllProductTypes; });
+    renderCreateRows();
+    renderEditRows();
+  });
 }
 
 function getItemAmount(item) {
@@ -320,7 +336,6 @@ function addEditRow() {
 async function loadProducts() {
   const result = await apiGet('/products/options');
   products = result.data || [];
-  cachedProductOptions = null;
   if (!createOrderItems.length) addCreateRow();
   else renderCreateRows();
 }
@@ -731,6 +746,8 @@ createShippingCost?.addEventListener('input', updateCreateOrderTotal);
 editShippingCost?.addEventListener('input', updateEditOrderTotal);
 createOrderButton.addEventListener('click', createOrder);
 addOrderItemRowButton.addEventListener('click', addCreateRow);
+injectProductTypeToggle(addOrderItemRowButton);
+injectProductTypeToggle(addEditItemRowButton);
 closeOrderDetailButton.addEventListener('click', closeOrderModals);
 orderModalBackdrop.addEventListener('click', closeOrderModals);
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeOrderModals(); });

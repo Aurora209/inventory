@@ -98,3 +98,13 @@
   font-weight: 700;
   border-top: 2px solid var(--border-color, #e5e7eb);
 }
+.product-type-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  font-size: 0.9rem;
+  color: var(--secondary-color, #64748b);
+  cursor: pointer;
+  vertical-align: middle;
+}
