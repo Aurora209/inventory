@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122212';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122213';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -445,6 +445,19 @@ function printOrder(order) {
   const shipping = Number(order.shipping_cost || 0);
   const total = subtotal + shipping;
   const labels = getDetailLabels();
+  const sellerFields = [
+    [labels.seller, order.seller_name],
+    [labels.sellerPhone, order.seller_phone],
+    [labels.sellerAddress, order.seller_address],
+    [labels.taxNo, order.seller_taxNo]
+  ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '');
+  const metaRows = [
+    [labels.counterpart, order.customer_supplier || '-'],
+    ['订单日期', order.order_date || '-'],
+    [labels.process, getStatusText(order.status)],
+    ...sellerFields,
+    ...(order.notes ? [[labels.note, order.notes]] : [])
+  ];
   const html = `
     <!DOCTYPE html>
     <html lang="zh-CN">
@@ -452,41 +465,48 @@ function printOrder(order) {
       <meta charset="UTF-8" />
       <title>${typeLabel}订单 - ${escapeHtml(order.order_number || '')}</title>
       <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; margin: 0; padding: 32px; color: #111827; }
+        @page { margin: 14mm; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; margin: 0; color: #111827; font-size: 14px; }
         .sheet { max-width: 980px; margin: 0 auto; }
-        .header { display: flex; justify-content: space-between; border-bottom: 2px solid #111827; padding-bottom: 16px; margin-bottom: 24px; }
-        .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
-        .panel { border: 1px solid #d1d5db; border-radius: 12px; padding: 16px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111827; padding-bottom: 12px; margin-bottom: 20px; }
+        .header h1 { margin: 0; font-size: 28px; }
+        .header .en { color: #6b7280; margin-top: 4px; letter-spacing: .04em; }
+        .header .order-no { text-align: right; color: #374151; }
+        .header .order-no strong { display: block; font-size: 16px; color: #111827; margin-top: 2px; word-break: break-all; }
+        .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 32px; margin-bottom: 20px; }
+        .meta div { display: flex; gap: 8px; }
+        .meta dt { color: #6b7280; flex-shrink: 0; }
+        .meta dd { margin: 0; font-weight: 600; word-break: break-word; }
         table { width: 100%; border-collapse: collapse; }
-        th, td { border: 1px solid #d1d5db; padding: 10px 12px; text-align: left; }
+        th, td { border: 1px solid #d1d5db; padding: 9px 12px; text-align: left; }
         th { background: #f3f4f6; }
+        .num { text-align: right; white-space: nowrap; }
+        tfoot td { color: #374151; }
+        tfoot .grand td { font-weight: 700; font-size: 16px; color: #111827; border-top: 2px solid #111827; }
+        thead { display: table-header-group; }
+        tr { break-inside: avoid; }
       </style>
     </head>
     <body>
       <div class="sheet">
         <div class="header">
-          <div><h1>${typeLabel}订单</h1><div>${pageType === 'sales' ? 'Sales Order' : 'Purchase Order'}</div></div>
-          <div>订单号：${escapeHtml(order.order_number || '')}</div>
+          <div><h1>${typeLabel}订单</h1><div class="en">${pageType === 'sales' ? 'SALES ORDER' : 'PURCHASE ORDER'}</div></div>
+          <div class="order-no">订单号<strong>${escapeHtml(order.order_number || '')}</strong></div>
         </div>
-        <div class="meta-grid">
-          <div class="panel">
-            <p><strong>${labels.counterpart}：</strong>${escapeHtml(order.customer_supplier || '-')}</p>
-            <p><strong>订单日期：</strong>${escapeHtml(order.order_date || '-')}</p>
-            <p><strong>${labels.process}：</strong>${getStatusText(order.status)}</p>
-          </div>
-          <div class="panel">
-            <p><strong>${labels.seller}：</strong>${escapeHtml(order.seller_name || '-')}</p>
-            <p><strong>${labels.sellerPhone}：</strong>${escapeHtml(order.seller_phone || '-')}</p>
-            <p><strong>${labels.sellerAddress}：</strong>${escapeHtml(order.seller_address || '-')}</p>
-          </div>
-        </div>
+        <dl class="meta">
+          ${metaRows.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}
+        </dl>
         <table>
-          <thead><tr><th>#</th><th>描述</th><th>数量</th><th>单价</th><th>金额</th></tr></thead>
+          <thead><tr><th style="width:48px">#</th><th>描述</th><th class="num">数量</th><th class="num">单价</th><th class="num">金额</th></tr></thead>
           <tbody>
-            ${items.map((it, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtml(it.description || it.product_name || '未命名商品')}</td><td>${formatQuantityWithUnit(it)}</td><td>${formatCurrency(it.unit_price ?? 0)}</td><td>${formatCurrency(getDisplayItemAmount(it))}</td></tr>`).join('')}
+            ${items.map((it, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtml(it.description || it.product_name || '未命名商品')}</td><td class="num">${formatQuantityWithUnit(it)}</td><td class="num">${formatCurrency(it.unit_price ?? 0)}</td><td class="num">${formatCurrency(getDisplayItemAmount(it))}</td></tr>`).join('')}
           </tbody>
+          <tfoot>
+            <tr><td colspan="4" class="num">小计</td><td class="num">${formatCurrency(subtotal)}</td></tr>
+            <tr><td colspan="4" class="num">${labels.shipping}</td><td class="num">${formatCurrency(shipping)}</td></tr>
+            <tr class="grand"><td colspan="4" class="num">总金额</td><td class="num">${formatCurrency(total)}</td></tr>
+          </tfoot>
         </table>
-        <p style="margin-top:16px;"><strong>${labels.shipping}：</strong>${formatCurrency(shipping)} | <strong>总金额：</strong>${formatCurrency(total)}</p>
       </div>
     </body>
     </html>
