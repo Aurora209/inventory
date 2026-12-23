@@ -515,3 +515,21 @@ def test_archive_sample_product(client):
     listed_all = client.get('/api/products?per_page=100&include_archived=1').get_json()['data']
     assert any(p['id'] == pid for p in listed_all)
     assert client.post(f'/api/products/{pid}/archive', json={'restore': True}).status_code == 200
+
+
+def test_bom_can_use_sample_material(client):
+    """BOM 引用样品算成本；试产领用最后扣样品池。"""
+    sample = _create_product(client, _sku('SBM'), '样品袋', quantity=0, price=0.541)
+    client.put(f'/api/products/{sample}', json={'sample_quantity': 10})
+    finished = _create_product(client, _sku('FIN'), '新品', quantity=0)
+    _add_bom(client, finished, sample, 1)
+    bom = client.get(f'/api/bom?product_id={finished}').get_json()['data']['items']
+    assert abs(bom[0]['item_cost'] - 0.541) < 1e-9
+    plan = client.post('/api/production', json={'product_id': finished, 'quantity': 4,
+                                                'scheduled_date': '2026-12-23'})
+    plan_id = plan.get_json()['data']['id']
+    resp = client.put(f'/api/production/{plan_id}',
+                      json={'produced_quantity': 4, 'status': 'in_progress'})
+    assert resp.status_code == 200
+    prod = client.get(f'/api/products/{sample}').get_json()['data']
+    assert prod['sample_quantity'] == 6

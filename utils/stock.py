@@ -13,23 +13,33 @@ def ensure_stock_columns(conn):
     if tcols and 'pool' not in tcols:
         conn.execute("ALTER TABLE transactions ADD COLUMN pool TEXT DEFAULT 'priced'")
 
-def deduct(conn, product_id, quantity):
-    """先扣遗留池再扣计价池，返回 [(pool, qty), ...]。调用方须先校验总量。"""
+def deduct(conn, product_id, quantity, include_sample=False):
+    """先扣遗留池再扣计价池（生产领用可 include_sample 最后扣样品池）。
+
+    返回 [(pool, qty), ...]。调用方须先校验总量。销售出库不扣样品池。
+    """
     row = conn.execute(
-        'SELECT quantity, COALESCE(legacy_quantity,0) AS legacy FROM products WHERE id=?',
+        'SELECT quantity, COALESCE(legacy_quantity,0) AS legacy, '
+        'COALESCE(sample_quantity,0) AS sample FROM products WHERE id=?',
         (product_id,)).fetchone()
     legacy = float(row['legacy'] or 0) if row else 0.0
     priced = float(row['quantity'] or 0) if row else 0.0
+    sample = float(row['sample'] or 0) if row else 0.0
     from_legacy = min(legacy, quantity)
-    from_priced = quantity - from_legacy
+    rest = quantity - from_legacy
+    from_priced = min(priced, rest) if include_sample else rest
+    from_sample = rest - from_priced if include_sample else 0.0
     conn.execute(
-        'UPDATE products SET legacy_quantity=?, quantity=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-        (legacy - from_legacy, priced - from_priced, product_id))
+        'UPDATE products SET legacy_quantity=?, quantity=?, sample_quantity=?, '
+        'updated_at=CURRENT_TIMESTAMP WHERE id=?',
+        (legacy - from_legacy, priced - from_priced, sample - from_sample, product_id))
     parts = []
     if from_legacy > 0:
         parts.append(('legacy', from_legacy))
     if from_priced > 0:
         parts.append(('priced', from_priced))
+    if from_sample > 0:
+        parts.append(('sample', from_sample))
     return parts
 
 def add(conn, product_id, quantity, pool='priced'):

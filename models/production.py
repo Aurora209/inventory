@@ -183,7 +183,7 @@ class ProductionPlan(BaseModel):
 
         def product_row(pid):
             return conn.execute(
-                'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, price, unit FROM products WHERE id = ?', (pid,)
+                'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, COALESCE(sample_quantity,0) AS sample_quantity, price, unit FROM products WHERE id = ?', (pid,)
             ).fetchone()
 
         if delta > 0:
@@ -194,7 +194,8 @@ class ProductionPlan(BaseModel):
                 row = product_row(material_id)
                 if row is None:
                     raise ValueError(f"物料 {req['name']} 不存在，无法扣减库存")
-                current = float(row['quantity'] or 0) + float(row['legacy_quantity'] or 0)
+                current = (float(row['quantity'] or 0) + float(row['legacy_quantity'] or 0)
+                           + float(row['sample_quantity'] or 0))
                 if req['quantity'] > current + 1e-9:
                     label = req['name'] + (f"（{req['sku']}）" if req['sku'] else '')
                     raise ValueError(
@@ -206,9 +207,9 @@ class ProductionPlan(BaseModel):
                 if req.get('non_stock'):
                     continue
                 row = product_row(material_id)
-                for pool, qty in stock_pools.deduct(conn, material_id, req['quantity']):
+                for pool, qty in stock_pools.deduct(conn, material_id, req['quantity'], include_sample=True):
                     record(material_id, 'out', qty, float(row['price'] or 0),
-                           f'生产计划 #{plan_id} 物料消耗' + ('（遗留库存）' if pool == 'legacy' else ''), pool)
+                           f'生产计划 #{plan_id} 物料消耗' + ({'legacy': '（遗留库存）', 'sample': '（样品）'}.get(pool, '')), pool)
             # 成品入库：按物料成本做移动加权平均（无 BOM 时沿用现价）
             row = product_row(product_id)
             if row is None:
