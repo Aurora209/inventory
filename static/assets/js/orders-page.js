@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122208';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122209';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -475,7 +475,10 @@ function printOrder(order) {
     </html>
   `;
   const win = window.open('', '_blank');
-  if (!win) return;
+  if (!win) {
+    setMessage(messageEl, '打印窗口被浏览器拦截，请允许本站弹窗后重试', 'error');
+    return;
+  }
   win.document.open();
   win.document.write(html);
   win.document.close();

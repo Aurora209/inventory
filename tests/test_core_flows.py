@@ -384,3 +384,37 @@ def test_database_export_import_roundtrip(client):
 
     # 数据库管理页可达
     assert client.get('/pages/database.html').status_code == 200
+
+
+def test_packing_update_does_not_touch_stock(client):
+    """装箱配置专用接口：已完成销售单改每箱数量不影响库存。"""
+    pid = _create_product(client, _sku('PK'), '装箱品', quantity=50)
+    oid = _create_order(client, 'sales', [{'product_id': pid, 'description': '装箱品', 'quantity': 5, 'unit_price': 10}])
+    client.post(f'/api/orders/{oid}/complete')
+    assert _quantity(client, pid) == 45
+
+    order = client.get(f'/api/orders/{oid}').get_json()['data']
+    item_id = order['items'][0]['id']
+    resp = client.put(f'/api/orders/{oid}/packing',
+                      json={'items': [{'id': item_id, 'units_per_box': 5, 'packaging': '纸箱'}]})
+    assert resp.status_code == 200, resp.get_json()
+    assert _quantity(client, pid) == 45
+    order = client.get(f'/api/orders/{oid}').get_json()['data']
+    assert order['items'][0]['units_per_box'] == 5
+    assert order['items'][0]['packaging'] == '纸箱'
+
+    # 明细不属于该订单 / 订单不存在
+    resp = client.put(f'/api/orders/{oid}/packing',
+                      json={'items': [{'id': 999999, 'units_per_box': 1}]})
+    assert resp.status_code == 400
+    resp = client.put('/api/orders/999999/packing',
+                      json={'items': [{'id': item_id, 'units_per_box': 1}]})
+    assert resp.status_code == 404
+
+    # 非 API 404 返回 HTML，API 404 返回 JSON
+    resp = client.get('/pages/no-such-page.html')
+    assert resp.status_code == 404
+    assert '页面不存在' in resp.get_data(as_text=True)
+    resp = client.get('/api/no-such-thing')
+    assert resp.status_code == 404
+    assert resp.get_json()['success'] is False

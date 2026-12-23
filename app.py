@@ -142,6 +142,14 @@ def create_app(config_name=None):
     # 错误处理
     @app.errorhandler(HTTPException)
     def handle_http_exception(error):
+        if error.code == 404 and not request.path.startswith('/api/'):
+            return (
+                '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8" />'
+                '<title>页面不存在 - 库存管理系统</title></head>'
+                '<body style="font-family:sans-serif;text-align:center;padding:64px">'
+                '<h1>404 页面不存在</h1><p>你访问的页面不存在或已被移动。</p>'
+                '<p><a href="/">返回仪表板</a></p></body></html>'
+            ), 404
         return APIResponse.error(
             message=error.description or '请求处理失败',
             code=error.code or 500,

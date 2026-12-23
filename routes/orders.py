@@ -121,9 +121,6 @@ def _delete_order_by_id(order_id):
 
     DataValidator.validate_integer(order_id, 'order_id', min_value=1)
 
-    if not Order.get_by_id(order_id):
-        return APIResponse.error("订单不存在", code=404, error_code="NOT_FOUND")
-
     result = Order.delete(order_id)
 
     logger.info("订单删除成功: ID=%s", order_id)
@@ -229,3 +226,37 @@ def get_order_stats():
         data=stats,
         message="获取订单统计成功"
     )
+
+
+@orders_bp.route('/orders/<int:order_id>/packing', methods=['PUT'])
+@handle_api_errors
+def update_order_packing(order_id):
+    """只更新装箱配置（每箱数量/包装规格），不触碰库存与交易记录。
+
+    装箱单保存此前走整单 PUT，已完成订单会触发库存回滚重建；
+    专用接口按明细行 id 更新，避免库存抖动与销售单库存校验误伤。
+    """
+    from utils.database import db_manager
+    data = request.get_json(silent=True) or {}
+    items = data.get('items')
+    if not isinstance(items, list) or not items:
+        return APIResponse.error('items 不能为空', code=400, error_code='VALIDATION_ERROR')
+    with db_manager.get_connection() as conn:
+        exists = conn.execute('SELECT id FROM orders WHERE id = ?', (order_id,)).fetchone()
+        if not exists:
+            return APIResponse.error('订单不存在', code=404, error_code='NOT_FOUND')
+        for item in items:
+            item_id = item.get('id')
+            units_per_box = item.get('units_per_box', 1)
+            packaging = item.get('packaging', '')
+            if not isinstance(units_per_box, (int, float)) or units_per_box < 1:
+                return APIResponse.error('每箱数量必须大于等于 1', code=400, error_code='VALIDATION_ERROR')
+            cursor = conn.execute(
+                'UPDATE order_items SET units_per_box = ?, packaging = ? WHERE id = ? AND order_id = ?',
+                (int(units_per_box), str(packaging or ''), item_id, order_id)
+            )
+            if cursor.rowcount == 0:
+                conn.rollback()
+                return APIResponse.error(f'订单明细不存在: {item_id}', code=400, error_code='VALIDATION_ERROR')
+        conn.commit()
+    return APIResponse.success(message='装箱配置已保存')

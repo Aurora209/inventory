@@ -1,4 +1,4 @@
-import { apiGet, apiPut, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122208';
+import { apiGet, apiPut, buildMainNav, escapeHtml, setMessage } from './api.js?v=2026122209';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('packing-list');
 
@@ -169,16 +169,11 @@ async function savePackingList() {
   try {
   collectFormValues();
   const items = selectedOrder.items.map(item => ({
-    product_id: item.product_id,
-    description: item.description || item.product_name || '',
-    quantity: Number(item.quantity || 0),
-    unit_price: Number(item.unit_price || 0),
-    unit: item.unit || '个',
+    id: item.id,
     units_per_box: Number(item.units_per_box || 1),
-    packaging: item.packaging || '',
-    notes: item.notes || ''
+    packaging: item.packaging || ''
   }));
-  await apiPut(`/orders/${selectedOrder.id}`, { ...selectedOrder, items }, '保存装箱配置失败');
+  await apiPut(`/orders/${selectedOrder.id}/packing`, { items }, '保存装箱配置失败');
   setMessage(messageEl, '包装规格已保存', 'ok');
   } catch (error) {
     setMessage(messageEl, `保存失败：${error.message}`, 'error');
