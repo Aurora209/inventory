@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122219';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122220';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -63,7 +63,7 @@ function getCategoryPath(categoryId, fallback = '-') {
 }
 
 function getProductStatus(item) {
-  const quantity = Number(item.quantity ?? item.current_stock ?? 0);
+  const quantity = Number(item.quantity ?? 0) + Number(item.legacy_quantity ?? 0);
   const minStock = Number(item.min_stock ?? 0);
   if (quantity === 0) return { label: '缺货', className: 'danger' };
   if (minStock > 0 && quantity <= minStock) return { label: '低库存', className: 'warning' };
@@ -236,7 +236,9 @@ async function loadProducts(page = currentPage) {
     renderPagination(document.getElementById('pagination-bar'), pagination, (p) => loadProducts(p));
 
     bodyEl.innerHTML = products.length ? products.map(item => {
-      const quantity = Number(item.current_stock ?? item.quantity ?? 0);
+      const pricedQty = Number(item.quantity ?? 0);
+      const legacyQty = Number(item.legacy_quantity ?? 0);
+      const quantity = pricedQty + legacyQty;
       const price = Number(item.unit_price ?? item.price ?? 0);
       const status = getProductStatus(item);
       return `
@@ -244,9 +246,9 @@ async function loadProducts(page = currentPage) {
           <td>${escapeHtml(item.sku || '')}</td>
           <td>${escapeHtml(item.name || '')}</td>
           <td>${escapeHtml(getCategoryPath(item.category_id, item.category_name))}</td>
-          <td>${escapeHtml(quantity)}${escapeHtml(item.unit || '')}</td>
+          <td>${escapeHtml(quantity)}${escapeHtml(item.unit || '')}${legacyQty ? `（遗留 ${legacyQty}）` : ''}</td>
           <td>${formatCurrency(price)}</td>
-          <td>${formatCurrency(quantity * price)}</td>
+          <td>${formatCurrency(pricedQty * price)}</td>
           <td><span class="product-status-badge ${status.className}">${escapeHtml(status.label)}</span></td>
           <td>
             <div class="products-row-actions">
@@ -304,10 +306,11 @@ async function exportProductsCsv() {
     const cell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
     const header = ['SKU', '产品名称', '分类', '库存', '单位', '单价', '库存价值', '最低库存'];
     const lines = rows.map(item => {
-      const qty = Number(item.current_stock ?? item.quantity ?? 0);
+      const pricedQty = Number(item.quantity ?? 0);
+      const qty = pricedQty + Number(item.legacy_quantity ?? 0);
       const price = Number(item.unit_price ?? item.price ?? 0);
       return [item.sku, item.name, getCategoryPath(item.category_id, item.category_name),
-        qty, item.unit, price, (qty * price).toFixed(2), item.min_stock ?? 0].map(cell).join(',');
+        qty, item.unit, price, (pricedQty * price).toFixed(2), item.min_stock ?? 0].map(cell).join(',');
     });
     const blob = new Blob(['\ufeff' + [header.map(cell).join(','), ...lines].join('\n')],
       { type: 'text/csv;charset=utf-8;' });

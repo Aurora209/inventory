@@ -18,9 +18,9 @@ class InventoryService:
                     COUNT(*) as total_products,
                     COALESCE(SUM(quantity * price), 0) as total_inventory_value,
                     COALESCE(SUM(COALESCE(legacy_quantity,0)), 0) as total_legacy_quantity,
-                    COALESCE(SUM(CASE WHEN min_stock > 0 AND quantity <= min_stock THEN 1 ELSE 0 END), 0) as low_stock_count,
-                    COALESCE(SUM(CASE WHEN min_stock > 0 AND quantity > 0 AND quantity <= min_stock THEN 1 ELSE 0 END), 0) as low_stock_only_count,
-                    COALESCE(SUM(CASE WHEN quantity <= 0 THEN 1 ELSE 0 END), 0) as zero_stock_count
+                    COALESCE(SUM(CASE WHEN min_stock > 0 AND (quantity + COALESCE(legacy_quantity,0)) <= min_stock THEN 1 ELSE 0 END), 0) as low_stock_count,
+                    COALESCE(SUM(CASE WHEN min_stock > 0 AND (quantity + COALESCE(legacy_quantity,0)) > 0 AND (quantity + COALESCE(legacy_quantity,0)) <= min_stock THEN 1 ELSE 0 END), 0) as low_stock_only_count,
+                    COALESCE(SUM(CASE WHEN (quantity + COALESCE(legacy_quantity,0)) <= 0 THEN 1 ELSE 0 END), 0) as zero_stock_count
                 FROM products
             '''
             result = Product.execute_query(query)
