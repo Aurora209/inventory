@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122254';
-import { API_ORIGIN } from './config.js?v=2026122254';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122255';
+import { API_ORIGIN } from './config.js?v=2026122255';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -694,7 +694,7 @@ function parseQuantityInput(value) {
   return Number(text || 0);
 }
 function roundUpToTwoDecimals(value) {
-  const numericValue = Number(value || 0);
+  const numericValue = parseQuantityInput(value);
   return Math.ceil((numericValue - Number.EPSILON) * 10000) / 10000;
 }
 
