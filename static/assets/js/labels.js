@@ -1,4 +1,4 @@
-import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122210';
+import { apiGet, buildMainNav, escapeHtml, setMessage, safeStorage, debounce } from './api.js?v=2026122211';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('labels');
 
@@ -217,7 +217,14 @@ function fitTextToSingleLine(root = document) {
     if (!el.dataset.baseFontSize) el.dataset.baseFontSize = String(baseSize);
     let size = parseFloat(el.dataset.baseFontSize);
     el.style.fontSize = `${size}px`;
-    while (el.scrollWidth > el.clientWidth + FIT_SAFETY_PX && size > 8) {
+    // scrollWidth 含左右 padding，与 clientWidth 直接比会永远超宽、
+    // 把字号一路缩到下限；改测文本本身宽度 vs 可用内容宽
+    const available = el.clientWidth
+      - parseFloat(computed.paddingLeft || 0)
+      - parseFloat(computed.paddingRight || 0);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    while (range.getBoundingClientRect().width > available + FIT_SAFETY_PX && size > 8) {
       size -= 0.2;
       el.style.fontSize = `${size}px`;
     }
@@ -437,6 +444,7 @@ function syncLabelSizeSelect() {
   if (sel) {
     sel.addEventListener('change', () => {
       labelSize = sel.value;
+      syncLabelSizeSelect();
       safeStorage.setItem('label-size', labelSize);
       updatePrintPageSize();
       renderLabels();
