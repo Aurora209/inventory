@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122249';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122250';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -258,6 +258,11 @@ async function loadProducts(page = currentPage) {
     productsSummaryEl.textContent = `共 ${pagination.total} 个产品`;
     renderPagination(document.getElementById('pagination-bar'), pagination, (p) => loadProducts(p));
 
+    const boxSkuById = {};
+    try {
+      const opts = await apiGet('/products/options');
+      (opts.data || []).forEach(pr => { boxSkuById[pr.id] = pr.sku; });
+    } catch {}
     bodyEl.innerHTML = products.length ? products.map(item => {
       const pricedQty = Number(item.quantity ?? 0);
       const legacyQty = Number(item.legacy_quantity ?? 0);
@@ -272,6 +277,7 @@ async function loadProducts(page = currentPage) {
           <td>${escapeHtml(quantity)}${escapeHtml(item.unit || '')}${legacyQty ? `（遗留 ${legacyQty}）` : ''}${Number(item.sample_quantity ?? 0) ? `（样品 ${item.sample_quantity}）` : ''}</td>
           <td>${formatCurrency(price)}</td>
           <td>${formatCurrency(pricedQty * price)}</td>
+          <td>${item.box_product_id ? `${escapeHtml(boxSkuById[item.box_product_id] || '')} ×${escapeHtml(item.units_per_box || '')}` : (item.product_type === 'finished' ? '<span class="muted">未维护</span>' : '')}</td>
           <td><span class="product-status-badge ${status.className}">${escapeHtml(status.label)}</span></td>
           <td>
             <div class="products-row-actions">
@@ -283,7 +289,7 @@ async function loadProducts(page = currentPage) {
           </td>
         </tr>
       `;
-    }).join('') : '<tr><td colspan="8">没有找到产品</td></tr>';
+    }).join('') : '<tr><td colspan="9">没有找到产品</td></tr>';
 
     document.querySelectorAll('.edit-product-btn').forEach(button => {
       button.addEventListener('click', () => {
