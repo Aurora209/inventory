@@ -63,6 +63,8 @@ class Transaction(BaseModel):
             FROM transactions t
             JOIN products p ON t.product_id = p.id
             WHERE 1=1
+              AND COALESCE(t.reference_no,'') NOT LIKE 'POOL-%'
+              AND COALESCE(t.reference_no,'') NOT LIKE 'DISPOSE-%'
         '''
         params = []
 
@@ -90,6 +92,8 @@ class Transaction(BaseModel):
             JOIN products p ON t.product_id = p.id
             LEFT JOIN categories c ON p.category_id = c.id
             WHERE 1=1
+              AND COALESCE(t.reference_no,'') NOT LIKE 'POOL-%'
+              AND COALESCE(t.reference_no,'') NOT LIKE 'DISPOSE-%'
         '''
         params = []
 
