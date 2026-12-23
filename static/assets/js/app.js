@@ -1,4 +1,4 @@
-import { API_ORIGIN, getDefaultApiOrigin, saveApiOrigin } from './config.js?v=2026122251';
+import { API_ORIGIN, getDefaultApiOrigin, saveApiOrigin } from './config.js?v=2026122252';
 
 const apiOriginInput = document.createElement('input');
 apiOriginInput.className = 'input';

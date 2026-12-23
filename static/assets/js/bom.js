@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122251';
-import { API_ORIGIN } from './config.js?v=2026122251';
+import { apiGet, apiPost, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce } from './api.js?v=2026122252';
+import { API_ORIGIN } from './config.js?v=2026122252';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('bom');
 
@@ -948,6 +948,7 @@ async function addBomItem() {
     setMessage(messageEl, 'BOM 项新增成功', 'ok');
   } catch (error) {
     setMessage(messageEl, error.message, 'error');
+    alert(error.message || '新增 BOM 项失败');
   }
 }
 
