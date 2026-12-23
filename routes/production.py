@@ -84,3 +84,20 @@ def update_production_plan(plan_id):
     except Exception as e:
         logger.exception('Error in update_production_plan: %s', e)
         return APIResponse.internal_error()
+
+
+@production_bp.route('/production/<int:plan_id>/loss', methods=['POST'])
+def record_production_loss(plan_id):
+    """记录生产实际损耗"""
+    try:
+        data = request.get_json(silent=True) or {}
+        items = data.get('items')
+        if not isinstance(items, list) or not items:
+            return APIResponse.error('items 不能为空', code=400, error_code='VALIDATION_ERROR')
+        result = ProductionPlan.record_loss(plan_id, items)
+        return APIResponse.success(data=result, message='损耗已记录')
+    except ValueError as e:
+        return APIResponse.error(str(e), code=400, error_code='VALIDATION_ERROR')
+    except Exception as e:
+        logger.exception('Error in record_production_loss: %s', e)
+        return APIResponse.internal_error()

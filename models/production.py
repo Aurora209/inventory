@@ -262,6 +262,55 @@ class ProductionPlan(BaseModel):
                        f'生产计划 #{plan_id} 进度调减退回物料')
 
     @classmethod
+    def record_loss(cls, plan_id, items):
+        """记录生产实际损耗：按遗留→计价→样品扣库存，写损耗交易；任一不足整批拒绝。"""
+        plan = cls.get_by_id(plan_id)
+        if not plan:
+            raise ValueError('生产计划不存在')
+        if not items:
+            raise ValueError('损耗明细不能为空')
+        from utils.database import get_db_connection
+        from utils import stock as stock_pools
+        today = datetime.now().date().isoformat()
+        with get_db_connection() as conn:
+            try:
+                rows = {}
+                for it in items:
+                    mid = int(it['material_id'])
+                    qty = float(it['quantity'])
+                    if qty <= 0:
+                        raise ValueError('损耗数量必须大于 0')
+                    row = conn.execute(
+                        'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, '
+                        'COALESCE(sample_quantity,0) AS sample_quantity, price, unit, '
+                        'COALESCE(non_stock,0) AS non_stock FROM products WHERE id = ?', (mid,)).fetchone()
+                    if row is None:
+                        raise ValueError(f'物料 {mid} 不存在')
+                    if row['non_stock']:
+                        raise ValueError(f"{row['name']} 是非库存物料，无需记录损耗")
+                    current = (float(row['quantity'] or 0) + float(row['legacy_quantity'] or 0)
+                               + float(row['sample_quantity'] or 0))
+                    if qty > current + 1e-9:
+                        raise ValueError(
+                            f"物料库存不足：{row['name']} 现有 {current:g}{row['unit'] or ''}，损耗 {qty:g} 超出库存")
+                    rows[mid] = (row, qty)
+                for mid, (row, qty) in rows.items():
+                    for pool, part in stock_pools.deduct(conn, mid, qty, include_sample=True):
+                        note = f'生产计划 #{plan_id} 物料损耗' + (
+                            {'legacy': '（遗留库存）', 'sample': '（样品）'}.get(pool, ''))
+                        conn.execute(
+                            'INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, '
+                            'total_value, reference_no, transaction_date, notes, pool) '
+                            "VALUES (?, 'out', ?, ?, ?, ?, ?, ?, ?)",
+                            (mid, part, float(row['price'] or 0), part * float(row['price'] or 0),
+                             f'LOSS-{plan_id}', today, note, pool))
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return {'plan_id': plan_id, 'items': len(rows)}
+
+    @classmethod
     def update(cls, plan_id, product_id=None, quantity=None, scheduled_date=None,
                status=None, notes=None, produced_quantity=None):
         """更新生产计划；produced_quantity 变化时在同一事务内联动库存。"""

@@ -114,6 +114,7 @@
             </label>
             <label class="product-edit-field product-edit-full">
               <span>产品描述</span>
+              <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="create-non-stock" /> 非库存物料（只计 BOM 成本，不扣库存）</label>
               <textarea class="input" id="create-description" placeholder="输入产品描述（可选）"></textarea>
             </label>
           </div>
@@ -170,6 +171,7 @@
             </label>
             <label class="product-edit-field product-edit-full">
               <span>产品描述</span>
+              <label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="edit-non-stock" /> 非库存物料（只计 BOM 成本，不扣库存）</label>
               <textarea class="input" id="edit-description" placeholder="输入产品描述（可选）"></textarea>
             </label>
           </div>
@@ -186,6 +188,6 @@
 
   {% include 'partials/footer.html' %}
 
-  <script type="module" src="/static/assets/js/products.js?v=2026122238"></script>
+  <script type="module" src="/static/assets/js/products.js?v=2026122240"></script>
 </body>
 </html>

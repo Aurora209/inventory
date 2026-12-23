@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122238';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination, withButtonBusy } from './api.js?v=2026122240';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('products');
 
@@ -24,6 +24,7 @@ const createMinStock = document.getElementById('create-min-stock');
 const createPrice = document.getElementById('create-price');
 const createUnit = document.getElementById('create-unit');
 const createDescription = document.getElementById('create-description');
+const createNonStock = document.getElementById('create-non-stock');
 const editModal = document.getElementById('edit-product-modal');
 const closeEditModalButton = document.getElementById('close-edit-product-modal');
 const cancelEditProductButton = document.getElementById('cancel-edit-product-button');
@@ -36,6 +37,7 @@ const editMinStock = document.getElementById('edit-min-stock');
 const editPrice = document.getElementById('edit-price');
 const editUnit = document.getElementById('edit-unit');
 const editDescription = document.getElementById('edit-description');
+const editNonStock = document.getElementById('edit-non-stock');
 const saveProductButton = document.getElementById('save-product-button');
 
 let categories = [];
@@ -127,7 +129,8 @@ function getProductPayload(mode = 'create') {
     min_stock: source.min_stock === '' ? null : Number(source.min_stock || 0),
     price: Number(source.price || 0),
     unit: String(source.unit || '个').trim() || '个',
-    description: String(source.description || '').trim()
+    description: String(source.description || '').trim(),
+    non_stock: Boolean(prefix === 'edit' ? editNonStock?.checked : createNonStock?.checked)
   };
 }
 
@@ -150,6 +153,7 @@ function resetCreateForm() {
   createPrice.value = '0';
   createUnit.value = '个';
   createDescription.value = '';
+  if (createNonStock) createNonStock.checked = false;
 }
 
 function openEditModal(product) {
@@ -163,6 +167,7 @@ function openEditModal(product) {
   editPrice.value = product.price ?? 0;
   editUnit.value = product.unit || '个';
   editDescription.value = product.description || '';
+  if (editNonStock) editNonStock.checked = Boolean(product.non_stock);
   editModal.style.display = 'block';
   document.body.style.overflow = 'hidden';
 }

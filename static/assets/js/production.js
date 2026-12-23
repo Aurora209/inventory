@@ -1,5 +1,5 @@
-import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122238';
-import { API_ORIGIN } from './config.js?v=2026122238';
+import { apiGet, apiPost, apiPut, apiDelete, fetchJsonByUrl, buildMainNav, formatCurrency, escapeHtml, setMessage, withButtonBusy } from './api.js?v=2026122240';
+import { API_ORIGIN } from './config.js?v=2026122240';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('production');
 
@@ -491,7 +491,7 @@ async function calculateRequirements() {
 
 function renderPlanActions(item) {
   const id = Number(item.id);
-  if (item.status === 'completed') return '<span class="muted">已完成</span>';
+  if (item.status === 'completed') return `<button type="button" class="plan-action-btn" data-action="loss" data-id="${id}">记损耗</button>`;
   if (item.status === 'cancelled') {
     return `<button type="button" class="plan-action-btn" data-action="delete" data-id="${id}">删除</button>`;
   }
@@ -501,6 +501,7 @@ function renderPlanActions(item) {
     : `<button type="button" class="plan-action-btn" data-action="delete" data-id="${id}">删除</button>`;
   return `
     <button type="button" class="plan-action-btn" data-action="progress" data-id="${id}">更新进度</button>
+    <button type="button" class="plan-action-btn" data-action="loss" data-id="${id}">记损耗</button>
     <button type="button" class="plan-action-btn" data-action="complete" data-id="${id}">标记完成</button>
     <button type="button" class="plan-action-btn" data-action="cancel" data-id="${id}">取消计划</button>
     ${deleteBtn}`;
@@ -551,6 +552,21 @@ async function loadPlans() {
               throw new Error(`已生产数量须为 0 到计划量 ${current?.quantity ?? 0} 之间的数字`);
             }
             await apiPut(`/production/${id}`, { produced_quantity: produced, status: 'in_progress' }, '更新失败');
+          } else if (action === 'loss') {
+            const opts = await apiGet('/products/options');
+            const mats = (opts.data || []).filter(pr => !pr.non_stock);
+            const list = mats.map(pr => `${pr.id}: ${pr.sku || ''} ${pr.name || ''}`).join('\n');
+            const items = [];
+            while (true) {
+              const midRaw = prompt(`记录损耗：输入物料 ID（取消结束）\n${list}`);
+              if (!midRaw) break;
+              const qtyRaw = prompt('损耗数量');
+              if (!qtyRaw) break;
+              items.push({ material_id: Number(midRaw), quantity: Number(qtyRaw) });
+              if (!confirm('继续添加另一种损耗物料？')) break;
+            }
+            if (!items.length) return;
+            await apiPost(`/production/${id}/loss`, { items }, '记录损耗失败');
           } else if (action === 'complete') {
             if (!confirm('标记完成后将按计划量扣物料并成品入库，确认？')) return;
             await apiPut(`/production/${id}`, { produced_quantity: Number(current?.quantity ?? 0), status: 'completed' }, '更新失败');

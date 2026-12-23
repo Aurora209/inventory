@@ -533,3 +533,19 @@ def test_bom_can_use_sample_material(client):
     assert resp.status_code == 200
     prod = client.get(f'/api/products/{sample}').get_json()['data']
     assert prod['sample_quantity'] == 6
+
+
+def test_production_loss_recorded(client):
+    """生产实际损耗：扣库存、写损耗交易、超库存拒绝。"""
+    mat = _create_product(client, _sku('LOSSM'), '损耗物料', quantity=100)
+    fin = _create_product(client, _sku('LOSSF'), '损耗成品', quantity=0)
+    plan = client.post('/api/production', json={'product_id': fin, 'quantity': 10,
+                                                'scheduled_date': '2026-12-23'}).get_json()['data']
+    resp = client.post(f"/api/production/{plan['id']}/loss",
+                       json={'items': [{'material_id': mat, 'quantity': 7}]})
+    assert resp.status_code == 200
+    prod = client.get(f'/api/products/{mat}').get_json()['data']
+    assert prod['quantity'] == 93
+    over = client.post(f"/api/production/{plan['id']}/loss",
+                       json={'items': [{'material_id': mat, 'quantity': 1000}]})
+    assert over.status_code == 400
