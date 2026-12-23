@@ -17,6 +17,7 @@ class InventoryService:
                 SELECT
                     COUNT(*) as total_products,
                     COALESCE(SUM(quantity * price), 0) as total_inventory_value,
+                    COALESCE(SUM(COALESCE(legacy_quantity,0)), 0) as total_legacy_quantity,
                     COALESCE(SUM(CASE WHEN min_stock > 0 AND quantity <= min_stock THEN 1 ELSE 0 END), 0) as low_stock_count,
                     COALESCE(SUM(CASE WHEN min_stock > 0 AND quantity > 0 AND quantity <= min_stock THEN 1 ELSE 0 END), 0) as low_stock_only_count,
                     COALESCE(SUM(CASE WHEN quantity <= 0 THEN 1 ELSE 0 END), 0) as zero_stock_count
@@ -30,12 +31,14 @@ class InventoryService:
                 low_stock_count = int(row.get('low_stock_count') or 0)
                 zero_stock_count = int(row.get('zero_stock_count') or 0)
                 low_stock_only_count = int(row.get('low_stock_only_count') or 0)
+                total_legacy_quantity = float(row.get('total_legacy_quantity') or 0)
             else:
                 total_products = 0
                 total_inventory_value = 0.0
                 low_stock_count = 0
                 zero_stock_count = 0
                 low_stock_only_count = 0
+                total_legacy_quantity = 0.0
 
             # 今日交易统计
             today_incoming = 0
@@ -54,7 +57,8 @@ class InventoryService:
                 'today_outgoing': today_outgoing,
                 'low_stock_count': low_stock_count,
                 'zero_stock_count': zero_stock_count,
-                'low_stock_only_count': low_stock_only_count
+                'low_stock_only_count': low_stock_only_count,
+                'total_legacy_quantity': total_legacy_quantity
             }
         except Exception as e:
             logger.exception("获取仪表板统计时发生未预期的错误: %s", e)

@@ -14,6 +14,7 @@ from utils.database import db_manager, serialize_rows
 from utils.error_handler import ValidationError, DatabaseError
 import sqlite3
 from utils.validators import DataValidator, OrderValidator
+from utils import stock as stock_pools
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ class OrderTransactionCreator:
 
         transaction_rows = conn.execute(
             """
-            SELECT id, product_id, transaction_type, quantity
+            SELECT id, product_id, transaction_type, quantity, COALESCE(pool,'priced') AS pool
             FROM transactions
             WHERE TRIM(COALESCE(reference_no, '')) = TRIM(?)
             """,
@@ -149,10 +150,7 @@ class OrderTransactionCreator:
             else:
                 continue
 
-            conn.execute(
-                'UPDATE products SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                (quantity_change, int(product_id))
-            )
+            stock_pools.add(conn, int(product_id), quantity_change, row['pool'])
 
         conn.execute(
             "DELETE FROM transactions WHERE TRIM(COALESCE(reference_no, '')) = TRIM(?)",
@@ -179,12 +177,12 @@ class OrderTransactionCreator:
 
         for product_id, required in required_by_product.items():
             row = conn.execute(
-                'SELECT name, sku, quantity, unit FROM products WHERE id = ?',
+                'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, unit FROM products WHERE id = ?',
                 (product_id,)
             ).fetchone()
             if row is None:
                 raise ValidationError(f"产品 {product_id} 不存在，无法完成销售订单")
-            current = float(row['quantity'] or 0)
+            current = float(row['quantity'] or 0) + float(row['legacy_quantity'] or 0)
             if required > current + 1e-9:
                 label = row['name'] or str(product_id)
                 if row['sku']:
@@ -238,28 +236,23 @@ class OrderTransactionCreator:
             if quantity <= 0:
                 continue
             unit_price = float(item.get('adjusted_unit_price', item.get('unit_price', 0)) or 0)
-            total_value = quantity * unit_price
 
-            conn.execute(
-                '''
-                INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_value,
-                                          reference_no, customer_supplier, transaction_date, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''',
-                (
-                    product_id,
-                    transaction_type,
-                    quantity,
-                    unit_price,
-                    total_value,
-                    str(order.get('order_number', '')),
-                    str(order.get('customer_supplier', '')),
-                    datetime.now().date().isoformat(),
-                    f"{note_prefix} #{order.get('order_number', '')}"
-                )
-            )
+            def _insert_tx(pool, qty):
+                conn.execute(
+                    '''
+                    INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_value,
+                                              reference_no, customer_supplier, transaction_date, notes, pool)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (product_id, transaction_type, qty, unit_price, qty * unit_price,
+                     str(order.get('order_number', '')),
+                     str(order.get('customer_supplier', '')),
+                     datetime.now().date().isoformat(),
+                     f"{note_prefix} #{order.get('order_number', '')}" + ('（遗留库存）' if pool == 'legacy' else ''),
+                     pool))
 
             if transaction_type == 'in':
+                _insert_tx('priced', quantity)
                 product = conn.execute('SELECT quantity, price FROM products WHERE id = ?', (product_id,)).fetchone()
                 current_qty = float(product['quantity'] or 0) if product else 0.0
                 current_price = float(product['price'] or 0) if product else 0.0
@@ -268,18 +261,12 @@ class OrderTransactionCreator:
                     new_price = ((current_qty * current_price) + (quantity * unit_price)) / new_qty
                     conn.execute(
                         'UPDATE products SET quantity = ?, price = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                        (new_qty, new_price, product_id)
-                    )
+                        (new_qty, new_price, product_id))
                 else:
-                    conn.execute(
-                        'UPDATE products SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                        (quantity, product_id)
-                    )
+                    stock_pools.add(conn, product_id, quantity, 'priced')
             else:
-                conn.execute(
-                    'UPDATE products SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                    (quantity, product_id)
-                )
+                for pool, qty in stock_pools.deduct(conn, product_id, quantity):
+                    _insert_tx(pool, qty)
 
         return True
 

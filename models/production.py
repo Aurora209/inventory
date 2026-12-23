@@ -169,20 +169,20 @@ class ProductionPlan(BaseModel):
         today = datetime.now().date().isoformat()
         amount = abs(float(delta))
 
-        def record(pid, txn_type, qty, unit_price, notes):
+        def record(pid, txn_type, qty, unit_price, notes, pool='priced'):
             conn.execute(
                 '''
                 INSERT INTO transactions (product_id, transaction_type, quantity, unit_price,
-                                          total_value, reference_no, transaction_date, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                          total_value, reference_no, transaction_date, notes, pool)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''',
                 (pid, txn_type, qty, unit_price, qty * unit_price,
-                 reference_no, today, notes)
+                 reference_no, today, notes, pool)
             )
 
         def product_row(pid):
             return conn.execute(
-                'SELECT name, sku, quantity, price, unit FROM products WHERE id = ?', (pid,)
+                'SELECT name, sku, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, price, unit FROM products WHERE id = ?', (pid,)
             ).fetchone()
 
         if delta > 0:
@@ -191,21 +191,19 @@ class ProductionPlan(BaseModel):
                 row = product_row(material_id)
                 if row is None:
                     raise ValueError(f"物料 {req['name']} 不存在，无法扣减库存")
-                current = float(row['quantity'] or 0)
+                current = float(row['quantity'] or 0) + float(row['legacy_quantity'] or 0)
                 if req['quantity'] > current + 1e-9:
                     label = req['name'] + (f"（{req['sku']}）" if req['sku'] else '')
                     raise ValueError(
                         f"物料库存不足：{label} 现有 {current:g}{req['unit']}，"
                         f"本次生产需要 {req['quantity']:g}{req['unit']}，请先补货"
                     )
+            from utils import stock as stock_pools
             for material_id, req in requirements.items():
                 row = product_row(material_id)
-                conn.execute(
-                    'UPDATE products SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                    (req['quantity'], material_id)
-                )
-                record(material_id, 'out', req['quantity'], float(row['price'] or 0),
-                       f'生产计划 #{plan_id} 物料消耗')
+                for pool, qty in stock_pools.deduct(conn, material_id, req['quantity']):
+                    record(material_id, 'out', qty, float(row['price'] or 0),
+                           f'生产计划 #{plan_id} 物料消耗' + ('（遗留库存）' if pool == 'legacy' else ''), pool)
             # 成品入库：按物料成本做移动加权平均（无 BOM 时沿用现价）
             row = product_row(product_id)
             if row is None:

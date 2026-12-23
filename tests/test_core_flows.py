@@ -443,3 +443,30 @@ def test_dashboard_transactions_include_reference(client):
     assert resp.status_code == 200
     rows = [r for r in resp.get_json()['data']['transactions'] if r['product_name'] == '交易品']
     assert rows and rows[0]['unit'] and rows[0]['reference_no'] and rows[0]['customer_supplier'] == '测试往来方'
+
+
+def test_legacy_pool_fifo_and_rollback(client):
+    """双池：销售先扣遗留池，跨池拆分交易，回滚按池退回。"""
+    pid = _create_product(client, _sku('LG'), '遗留品', quantity=10)
+    resp = client.put(f'/api/products/{pid}', json={'legacy_quantity': 5})
+    assert resp.status_code == 200
+    oid = _create_order(client, 'sales',
+                        [{'product_id': pid, 'description': '遗留品', 'quantity': 7, 'unit_price': 3}])
+    assert client.post(f'/api/orders/{oid}/complete').status_code == 200
+    prod = client.get(f'/api/products/{pid}').get_json()['data']
+    assert prod['legacy_quantity'] == 0 and prod['quantity'] == 8
+    # 回滚（取消完成）后两池原路退回
+    assert client.post(f'/api/orders/{oid}/revert').status_code == 200
+    prod = client.get(f'/api/products/{pid}').get_json()['data']
+    assert prod['legacy_quantity'] == 5 and prod['quantity'] == 10
+
+
+def test_stocktake_two_pools(client):
+    """盘点：计价池与遗留池分别调整。"""
+    pid = _create_product(client, _sku('ST'), '盘点品', quantity=10)
+    client.put(f'/api/products/{pid}', json={'legacy_quantity': 4})
+    resp = client.post('/api/inventory/check', json={'items': [
+        {'product_id': pid, 'actual_quantity': 9, 'actual_legacy_quantity': 6}]})
+    assert resp.status_code == 200
+    prod = client.get(f'/api/products/{pid}').get_json()['data']
+    assert prod['quantity'] == 9 and prod['legacy_quantity'] == 6

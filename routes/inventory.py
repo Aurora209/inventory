@@ -43,45 +43,45 @@ def inventory_check():
                         return APIResponse.error('实际库存数量不能为负数', code=400, error_code='VALIDATION_ERROR')
                     
                     # 更新产品库存：以后端当前库存为准，避免前端显示值过期导致盘点不生效或重复累加
-                    product = conn.execute('SELECT id, quantity, price FROM products WHERE id = ?', (product_id,)).fetchone()
+                    product = conn.execute('SELECT id, quantity, COALESCE(legacy_quantity,0) AS legacy_quantity, price FROM products WHERE id = ?', (product_id,)).fetchone()
                     if product:
                         system_quantity = float(product['quantity'] or 0)
+                        system_legacy = float(product['legacy_quantity'] or 0)
+                        # actual_quantity=计价池实盘；actual_legacy_quantity=遗留池实盘（缺省保持不变）
+                        actual_legacy = item.get('actual_legacy_quantity')
+                        actual_legacy = system_legacy if actual_legacy is None else float(actual_legacy)
+                        if actual_legacy < 0:
+                            return APIResponse.error('实际遗留库存不能为负数', code=400, error_code='VALIDATION_ERROR')
                         adjust_quantity = actual_quantity - system_quantity
-                        
-                        # 如果有差异，创建调整交易记录并按差额更新库存；两步必须在同一事务内完成。
-                        if adjust_quantity != 0:
-                            transaction_type = 'in' if adjust_quantity > 0 else 'out'
-                            abs_quantity = abs(adjust_quantity)
-                            unit_price = float(product['price'] or 0)
-                            now = datetime.now()
+                        adjust_legacy = actual_legacy - system_legacy
+                        now = datetime.now()
+                        for pool, adjust, sys_qty, act_qty in (
+                                ('priced', adjust_quantity, system_quantity, actual_quantity),
+                                ('legacy', adjust_legacy, system_legacy, actual_legacy)):
+                            if adjust == 0:
+                                continue
+                            unit_price = float(product['price'] or 0) if pool == 'priced' else 0
                             conn.execute(
-                                '''
-                                INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_value,
-                                                          reference_no, transaction_date, notes)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                                ''',
-                                (
-                                    product_id,
-                                    transaction_type,
-                                    abs_quantity,
-                                    unit_price,
-                                    abs_quantity * unit_price,
-                                    f'CHECK-{now.strftime("%Y%m%d%H%M%S")}',
-                                    now.strftime('%Y-%m-%d'),
-                                    f'库存盘点调整: 系统数量 {system_quantity}, 实际数量 {actual_quantity}'
-                                )
-                            )
+                                '''INSERT INTO transactions (product_id, transaction_type, quantity, unit_price, total_value,
+                                                          reference_no, transaction_date, notes, pool)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                                (product_id, 'in' if adjust > 0 else 'out', abs(adjust), unit_price,
+                                 abs(adjust) * unit_price,
+                                 f'CHECK-{now.strftime("%Y%m%d%H%M%S")}', now.strftime('%Y-%m-%d'),
+                                 f'库存盘点调整({pool}): 系统数量 {sys_qty}, 实际数量 {act_qty}', pool))
+                            col = 'legacy_quantity' if pool == 'legacy' else 'quantity'
                             conn.execute(
-                                'UPDATE products SET quantity = quantity + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-                                (adjust_quantity, product_id)
-                            )
-                        
+                                f'UPDATE products SET {col} = COALESCE({col},0) + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                                (adjust, product_id))
                         check_results.append({
                             'product_id': product_id,
                             'submitted_system_quantity': submitted_system_quantity,
                             'system_quantity': system_quantity,
                             'actual_quantity': actual_quantity,
-                            'difference': adjust_quantity
+                            'difference': adjust_quantity,
+                            'system_legacy_quantity': system_legacy,
+                            'actual_legacy_quantity': actual_legacy,
+                            'legacy_difference': adjust_legacy,
                         })
                 conn.commit()
             except Exception:

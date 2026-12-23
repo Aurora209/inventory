@@ -20,11 +20,15 @@ class Transaction(BaseModel):
                 customer_supplier TEXT,
                 transaction_date DATE NOT NULL,
                 notes TEXT,
+                pool TEXT DEFAULT 'priced',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (product_id) REFERENCES products (id)
             )
         '''
         cls.execute_query(query)
+        columns = cls.execute_query("PRAGMA table_info(transactions)")
+        if not any((c.get('name') == 'pool') for c in (columns or [])):
+            cls.execute_query("ALTER TABLE transactions ADD COLUMN pool TEXT DEFAULT 'priced'")
 
     @classmethod
     def delete_by_reference(cls, reference_no):

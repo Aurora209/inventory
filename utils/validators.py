@@ -210,6 +210,7 @@ class ProductValidator:
         if product_type not in ['finished', 'raw_material']:
             raise ValidationError("product_type 必须是 finished 或 raw_material", field='product_type')
         validated_data['product_type'] = product_type
+        validated_data['legacy_quantity'] = float(DataValidator.validate_decimal(data.get('legacy_quantity', 0), 'legacy_quantity', min_value=Decimal('0')))
         
         return validated_data
     
@@ -219,7 +220,7 @@ class ProductValidator:
         validated_data = {}
         
         # 可更新的字段列表
-        updatable_fields = ['sku', 'name', 'category_id', 'quantity', 'price', 'unit', 'min_stock', 'max_stock', 'description', 'is_composite', 'product_type']
+        updatable_fields = ['sku', 'name', 'category_id', 'quantity', 'price', 'unit', 'min_stock', 'max_stock', 'description', 'is_composite', 'product_type', 'legacy_quantity']
         
         for field in updatable_fields:
             if field in data:
@@ -232,7 +233,7 @@ class ProductValidator:
                         validated_data[field] = DataValidator.validate_integer(data[field], field, min_value=0)
                     else:
                         validated_data[field] = None
-                elif field == 'price':
+                elif field in ['price', 'legacy_quantity']:
                     validated_data[field] = float(DataValidator.validate_decimal(data[field], field, min_value=Decimal('0')))
                 elif field == 'unit':
                     validated_data[field] = DataValidator.validate_string(data[field], field, min_length=1, max_length=20)

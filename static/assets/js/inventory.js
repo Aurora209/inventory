@@ -1,4 +1,4 @@
-import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122218';
+import { apiGet, apiPost, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, renderPagination } from './api.js?v=2026122219';
 
 document.getElementById('main-nav').innerHTML = buildMainNav('inventory');
 
@@ -60,7 +60,9 @@ function updateSelectedCount() {
 function renderInventoryTable(items) {
   bodyEl.innerHTML = items.length ? items.map(item => {
     const id = Number(item.id);
-    const qty = Number(item.current_stock ?? item.stock_quantity ?? item.quantity ?? 0);
+    const pricedQty = Number(item.quantity ?? 0);
+    const legacyQty = Number(item.legacy_quantity ?? 0);
+    const qty = pricedQty + legacyQty;
     const price = Number(item.unit_price ?? item.price ?? 0);
     const checked = selectedIds.has(id) ? 'checked' : '';
     return `
@@ -69,10 +71,10 @@ function renderInventoryTable(items) {
         <td>${escapeHtml(item.sku || '')}</td>
         <td>${escapeHtml(item.name || '')}</td>
         <td>${escapeHtml(item.category_name || '-')}</td>
-        <td>${qty} ${escapeHtml(item.unit || '')}</td>
+        <td>${qty} ${escapeHtml(item.unit || '')}${legacyQty ? `（遗留 ${legacyQty}）` : ''}</td>
         <td>${escapeHtml(item.min_stock ?? 0)} ${escapeHtml(item.unit || '')}</td>
         <td>${formatCurrency(price)}</td>
-        <td>${formatCurrency(qty * price)}</td>
+        <td>${formatCurrency(pricedQty * price)}</td>
         <td>${getStockStatus(item)}</td>
       </tr>
     `;
@@ -149,12 +151,14 @@ async function buildCheckPanel() {
   }
 
   checkBodyEl.innerHTML = selectedProducts.map(item => {
-    const qty = Number(item.current_stock ?? item.stock_quantity ?? item.quantity ?? 0);
+    const pricedQty = Number(item.quantity ?? 0);
+    const legacyQty = Number(item.legacy_quantity ?? 0);
     return `
-      <tr data-id="${item.id}" data-system="${qty}">
+      <tr data-id="${item.id}" data-system="${pricedQty}" data-system-legacy="${legacyQty}">
         <td>${escapeHtml(item.name || '')}</td>
-        <td>${qty} ${escapeHtml(item.unit || '')}</td>
-        <td><input class="input actual-input" type="number" min="0" value="${qty}" /> ${escapeHtml(item.unit || '')}</td>
+        <td>计价 ${pricedQty} / 遗留 ${legacyQty} ${escapeHtml(item.unit || '')}</td>
+        <td>计价 <input class="input actual-input" type="number" min="0" value="${pricedQty}" />
+            遗留 <input class="input actual-legacy-input" type="number" min="0" value="${legacyQty}" /> ${escapeHtml(item.unit || '')}</td>
         <td class="difference-cell">0</td>
       </tr>
     `;
@@ -162,12 +166,12 @@ async function buildCheckPanel() {
 
   openCheckModal();
 
-  document.querySelectorAll('.actual-input').forEach(input => {
+  checkBodyEl.querySelectorAll('.actual-input, .actual-legacy-input').forEach(input => {
     input.addEventListener('input', (event) => {
       const row = event.target.closest('tr');
-      const systemQty = Number(row.dataset.system);
-      const actualQty = Number(event.target.value || 0);
-      row.querySelector('.difference-cell').textContent = actualQty - systemQty;
+      const diff = (Number(row.querySelector('.actual-input').value || 0) - Number(row.dataset.system))
+        + (Number(row.querySelector('.actual-legacy-input').value || 0) - Number(row.dataset.systemLegacy));
+      row.querySelector('.difference-cell').textContent = diff;
     });
   });
 }
@@ -188,10 +192,12 @@ async function submitInventoryCheck() {
     }
     input.style.borderColor = '';
     const systemQty = Number(row.dataset.system);
+    const legacyInput = row.querySelector('.actual-legacy-input');
     items.push({
       product_id: Number(row.dataset.id),
       system_quantity: systemQty,
       actual_quantity: actualQty,
+      actual_legacy_quantity: Number(legacyInput?.value || 0),
       difference: actualQty - systemQty
     });
   }
