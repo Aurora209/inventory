@@ -44,7 +44,7 @@ inventory/
 在项目根目录执行：
 
 ```bash
-cd inventory
+cd inventory  # 进入项目根目录
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
