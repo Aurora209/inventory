@@ -118,6 +118,9 @@ def import_database():
         # 恢复前先备份当前库，误导入可回滚
         backup_database()
         if restore_database(tmp_path):
+            # 导入的旧库可能缺新字段，立即跑一遍建表/迁移，避免页面查询失败
+            from utils.database import init_database
+            init_database()
             return APIResponse.success(message='数据库导入恢复成功，恢复前已自动备份当前库')
         return APIResponse.internal_error('数据库导入恢复失败')
     except Exception as e:
