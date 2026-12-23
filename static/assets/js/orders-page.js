@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122215';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122216';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -725,11 +725,31 @@ async function loadCounterpartOptions() {
   try {
     const result = await apiGet(`/orders/counterparts?order_type=${pageType}`);
     datalist.innerHTML = (result.data || []).map(item =>
-      `<option value="${escapeHtml(item.name)}" label="${item.order_count} 条订单"></option>`).join('');
+      `<option value="${escapeHtml(item.name)}"></option>`).join('');
   } catch (_) { /* 下拉加载失败不影响手动搜索 */ }
 }
 loadCounterpartOptions();
 supplierSearchInput?.addEventListener('change', () => loadOrders(1));
+// 快速取消：搜索框有内容时显示清除按钮，一键回到全部订单
+if (supplierSearchInput) {
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'btn btn-secondary supplier-clear-btn';
+  clearBtn.textContent = '清除';
+  clearBtn.style.display = 'none';
+  supplierSearchInput.insertAdjacentElement('afterend', clearBtn);
+  const syncClearBtn = () => {
+    clearBtn.style.display = supplierSearchInput.value.trim() ? '' : 'none';
+  };
+  supplierSearchInput.addEventListener('input', syncClearBtn);
+  clearBtn.addEventListener('click', () => {
+    supplierSearchInput.value = '';
+    syncClearBtn();
+    loadOrders(1);
+    supplierSearchInput.focus();
+  });
+  syncClearBtn();
+}
 supplierSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(1); });
 productSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(1); });
 supplierSearchInput?.addEventListener('input', debounce(() => loadOrders(1), 300));
