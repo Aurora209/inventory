@@ -418,3 +418,16 @@ def test_packing_update_does_not_touch_stock(client):
     resp = client.get('/api/no-such-thing')
     assert resp.status_code == 404
     assert resp.get_json()['success'] is False
+
+
+def test_order_counterparts_dropdown(client):
+    """往来方下拉：按类型去重返回名称与订单数。"""
+    pid = _create_product(client, _sku('CP'), '往来方品', quantity=100)
+    item = [{'product_id': pid, 'description': '往来方品', 'quantity': 1, 'unit_price': 1}]
+    _create_order(client, 'purchase', item)
+    _create_order(client, 'purchase', item)
+    resp = client.get('/api/orders/counterparts?order_type=purchase')
+    assert resp.status_code == 200
+    names = {row['name']: row['order_count'] for row in resp.get_json()['data']}
+    assert names.get('测试往来方', 0) >= 2
+    assert client.get('/api/orders/counterparts?order_type=bad').status_code == 400

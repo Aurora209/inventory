@@ -260,3 +260,24 @@ def update_order_packing(order_id):
                 return APIResponse.error(f'订单明细不存在: {item_id}', code=400, error_code='VALIDATION_ERROR')
         conn.commit()
     return APIResponse.success(message='装箱配置已保存')
+
+
+@orders_bp.route('/orders/counterparts', methods=['GET'])
+@handle_api_errors
+def get_order_counterparts():
+    """供应商/客户下拉选项：按订单类型返回去重名称与订单数。"""
+    from utils.database import db_manager, serialize_rows
+    order_type = request.args.get('order_type', '').strip() or None
+    if order_type and order_type not in ['purchase', 'sales']:
+        return APIResponse.error("订单类型必须是 'purchase' 或 'sales'")
+    sql = """SELECT customer_supplier AS name, COUNT(*) AS order_count
+             FROM orders
+             WHERE customer_supplier IS NOT NULL AND TRIM(customer_supplier) != ''"""
+    params = []
+    if order_type:
+        sql += ' AND order_type = ?'
+        params.append(order_type)
+    sql += ' GROUP BY customer_supplier ORDER BY order_count DESC, name'
+    with db_manager.get_connection() as conn:
+        rows = conn.execute(sql, params).fetchall()
+    return APIResponse.success(data=serialize_rows(rows), message='获取往来方列表成功')

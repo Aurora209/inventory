@@ -183,7 +183,8 @@
           <option value="completed">已完成</option>
           <option value="cancelled">已取消</option>
         </select>
-        <input class="input" id="supplier-search-input" type="text" placeholder="按供应商/客户搜索" />
+        <input class="input" id="supplier-search-input" type="text" list="supplier-options" placeholder="按供应商/客户搜索" />
+        <datalist id="supplier-options"></datalist>
         <input class="input" id="product-search-input" type="text" placeholder="按产品名称搜索" />
         <button type="button" id="search-button" class="btn btn-primary">🔍 查询</button>
         <button type="button" id="reset-button" class="btn btn-secondary">重置</button>
@@ -202,6 +203,6 @@
   {% include 'partials/footer.html' %}
 
   <script>window.ORDER_PAGE_TYPE = 'purchase';</script>
-  <script type="module" src="/static/assets/js/orders-page.js?v=2026122214"></script>
+  <script type="module" src="/static/assets/js/orders-page.js?v=2026122215"></script>
 </body>
 </html>

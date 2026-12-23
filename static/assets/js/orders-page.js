@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122214';
+import { apiGet, apiPost, apiPut, apiDelete, buildMainNav, formatCurrency, escapeHtml, setMessage, debounce, withButtonBusy, renderPagination } from './api.js?v=2026122215';
 
 const pageType = window.ORDER_PAGE_TYPE === 'sales' ? 'sales' : 'purchase';
 const navKey = pageType === 'sales' ? 'sales-orders' : 'purchase-orders';
@@ -718,6 +718,18 @@ bodyEl?.addEventListener('click', (event) => {
   handleOrderAction(button);
 });
 searchButton?.addEventListener('click', () => loadOrders(1));
+// 供应商/客户下拉：已有往来方去重列表，选中即按该名称显示全部订单
+async function loadCounterpartOptions() {
+  const datalist = document.getElementById('supplier-options');
+  if (!datalist) return;
+  try {
+    const result = await apiGet(`/orders/counterparts?order_type=${pageType}`);
+    datalist.innerHTML = (result.data || []).map(item =>
+      `<option value="${escapeHtml(item.name)}" label="${item.order_count} 条订单"></option>`).join('');
+  } catch (_) { /* 下拉加载失败不影响手动搜索 */ }
+}
+loadCounterpartOptions();
+supplierSearchInput?.addEventListener('change', () => loadOrders(1));
 supplierSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(1); });
 productSearchInput?.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadOrders(1); });
 supplierSearchInput?.addEventListener('input', debounce(() => loadOrders(1), 300));
